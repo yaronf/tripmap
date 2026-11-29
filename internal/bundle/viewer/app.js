@@ -796,8 +796,7 @@
     document.title = `${d.title} · ${state.trip.title}`;
     const dateLabel = formatDayDate(d.date);
     const pos = `Day ${d.day}/${state.trip.days.length}`;
-    // Mobile chrome is tight: Day N/M only. Desktop can include the date.
-    el.meta.textContent = !isMobile() && dateLabel ? `${pos} · ${dateLabel}` : pos;
+    el.meta.textContent = dateLabel ? `${pos} · ${dateLabel}` : pos;
     renderDayIndex(el.dayIndex);
     renderDayIndex(el.pickerList, el.daySearch.value);
     renderDetail(d);
