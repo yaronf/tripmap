@@ -320,11 +320,21 @@
     return raw;
   }
 
+  /** Pull "10:00" / "08:00–10:00" from logistics.opening_hours text. */
+  function checkoutFromOpeningHours(info) {
+    const oh = String(info?.logistics?.opening_hours || "").trim();
+    if (!oh) return "";
+    const m = oh.match(
+      /check-?\s*out\s+(?:by\s+)?(\d{1,2}:\d{2}(?:\s*[–\-]\s*\d{1,2}:\d{2})?)/i
+    );
+    return m ? m[1].replace(/\s+/g, " ").trim() : "";
+  }
+
   function formatStayBlock(stop) {
     const booking = stop?.booking;
     const isLodging = booking && String(booking.kind || "").toLowerCase() === "lodging";
 
-    // Morning depart: check-out only (structured booking, else a short notes line).
+    // Morning depart: check-out only — booking, short notes, or logistics hours.
     if (stop?.type === "depart") {
       if (isLodging) {
         const when = formatCheckoutTime(booking.check_out);
@@ -335,6 +345,10 @@
       const notes = String(stop.notes || "").trim();
       if (notes && /check-?\s*out/i.test(notes) && notes.length <= 80) {
         return `<p class="stop-booking-meta" aria-label="Check-out">${escapeHtml(notes)}</p>`;
+      }
+      const fromHours = checkoutFromOpeningHours(stop.info);
+      if (fromHours) {
+        return `<p class="stop-booking-meta" aria-label="Check-out">Check-out ${escapeHtml(fromHours)}</p>`;
       }
       return "";
     }
