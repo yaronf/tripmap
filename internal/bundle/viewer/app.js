@@ -324,12 +324,19 @@
     const booking = stop?.booking;
     const isLodging = booking && String(booking.kind || "").toLowerCase() === "lodging";
 
-    // Morning depart: check-out time is usually the only useful booking detail.
+    // Morning depart: check-out only (structured booking, else a short notes line).
     if (stop?.type === "depart") {
-      if (!isLodging) return "";
-      const when = formatCheckoutTime(booking.check_out);
-      if (!when) return "";
-      return `<p class="stop-booking-meta" aria-label="Check-out">Check-out ${escapeHtml(when)}</p>`;
+      if (isLodging) {
+        const when = formatCheckoutTime(booking.check_out);
+        if (when) {
+          return `<p class="stop-booking-meta" aria-label="Check-out">Check-out ${escapeHtml(when)}</p>`;
+        }
+      }
+      const notes = String(stop.notes || "").trim();
+      if (notes && /check-?\s*out/i.test(notes) && notes.length <= 80) {
+        return `<p class="stop-booking-meta" aria-label="Check-out">${escapeHtml(notes)}</p>`;
+      }
+      return "";
     }
 
     if (isLodging) {
@@ -557,13 +564,20 @@
     const stops = (d.stops || [])
       .map((s) => {
         const stopCap = s.photo_caption || s.name;
-        const infoHtml = formatStopInfo(s.info);
-        const stopNotes = s.notes
-          ? `<p class="stop-notes">${escapeHtml(s.notes)}</p>`
-          : "";
+        const isDepart = s.type === "depart";
+        // Depart is morning leave: name + check-out only (no enrichment dump).
+        const infoHtml = isDepart ? "" : formatStopInfo(s.info);
         const stayHtml = formatStayBlock(s);
+        const stopNotes =
+          !isDepart && s.notes
+            ? `<p class="stop-notes">${escapeHtml(s.notes)}</p>`
+            : "";
         const mapsLink = mapsLinkHTML(s);
         const stopKey = stopMarkerKey(d.day, s);
+        const photoHtml =
+          !isDepart && s.photo
+            ? `<img class="stop-thumb" src="${escapeAttr(s.photo)}" alt="" aria-label="${escapeAttr(stopCap)}" title="${escapeAttr(stopCap)}" loading="lazy" data-photo="${escapeAttr(s.photo)}" data-caption="${escapeAttr(stopCap)}" />`
+            : "";
         return `<li class="stop" data-stop-key="${escapeAttr(stopKey)}">
         <div class="stop-row">
           <button type="button" data-lat="${s.lat}" data-lon="${s.lon}" data-stop-key="${escapeAttr(stopKey)}">
@@ -579,11 +593,7 @@
         </div>
         ${stopNotes}
         ${stayHtml}
-        ${
-          s.photo
-            ? `<img class="stop-thumb" src="${escapeAttr(s.photo)}" alt="" aria-label="${escapeAttr(stopCap)}" title="${escapeAttr(stopCap)}" loading="lazy" data-photo="${escapeAttr(s.photo)}" data-caption="${escapeAttr(stopCap)}" />`
-            : ""
-        }
+        ${photoHtml}
         ${infoHtml}
       </li>`;
       })
