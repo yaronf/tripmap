@@ -118,7 +118,18 @@ type Trip struct {
 	// Start is an optional trip start date (YYYY-MM-DD). When set, each day's
 	// calendar date is always start + (day number − 1); per-day date in YAML
 	// is ignored and stripped on write.
-	Start  string           `yaml:"start,omitempty" json:"start,omitempty"`
-	Places map[string]Place `yaml:"places,omitempty" json:"places,omitempty"`
-	Days   []Day            `yaml:"days" json:"days"`
+	Start string `yaml:"start,omitempty" json:"start,omitempty"`
+	// LodgingSearch controls optional "Find lodging" links in the viewer.
+	// Set in the trip YAML (not a GUI). Omit or provider none/off to disable.
+	LodgingSearch *LodgingSearch  `yaml:"lodging_search,omitempty" json:"lodging_search,omitempty"`
+	Places        map[string]Place `yaml:"places,omitempty" json:"places,omitempty"`
+	Days          []Day            `yaml:"days" json:"days"`
+}
+
+// LodgingSearch is trip-level config for unbooked-stay search links.
+type LodgingSearch struct {
+	// Provider is "booking.com" to enable Booking.com links; empty/"none"/"off" disables.
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	Adults   int    `yaml:"adults,omitempty" json:"adults,omitempty"`
+	Rooms    int    `yaml:"rooms,omitempty" json:"rooms,omitempty"`
 }

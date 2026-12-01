@@ -70,13 +70,20 @@ trip: Netherlands 2026
 description: Two-week road trip
 start: "2026-06-22"          # optional; day dates always = start + (day − 1); not stored per day
 
+# Optional: unbooked evening stays get a "Find lodging" link (first night only).
+# Omit or set provider: none to disable.
+lodging_search:
+  provider: booking.com      # or none
+  adults: 2
+  rooms: 1
+
 places:
   amsterdam:
     title: Amsterdam
     lat: 52.3676
     lon: 4.9041
     type: overnight
-    # optional confirmed stay; omit → viewer offers a Booking.com search
+    # optional confirmed stay; omit → search link when lodging_search is enabled
     # booking: { kind: lodging, name: "…", check_in: "2026-06-22", check_out: "2026-06-24", nights: 2 }
   pancake-rocks:
     title: Pancake Rocks

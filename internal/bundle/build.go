@@ -112,7 +112,7 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	tj := TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units}
 
 	for i, d := range t.Days {
-		dj, err := buildDayBundle(ctx, t.Days, i, d, inputDir, outDir, opts, photoMap)
+		dj, err := buildDayBundle(ctx, t, i, d, inputDir, outDir, opts, photoMap)
 		if err != nil {
 			return fmt.Errorf("day %d: %w", d.Day, err)
 		}
@@ -151,7 +151,8 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	return writeServiceWorker(outDir, tj)
 }
 
-func buildDayBundle(ctx context.Context, days []itinerary.Day, dayIndex int, d itinerary.Day, inputDir, outDir string, opts routebuild.RouteOptions, photoMap map[string]string) (DayJSON, error) {
+func buildDayBundle(ctx context.Context, trip itinerary.Trip, dayIndex int, d itinerary.Day, inputDir, outDir string, opts routebuild.RouteOptions, photoMap map[string]string) (DayJSON, error) {
+	days := trip.Days
 	geoName := fmt.Sprintf("geo/day-%02d.json", d.Day)
 	dj := DayJSON{
 		Day:          d.Day,
@@ -176,6 +177,8 @@ func buildDayBundle(ctx context.Context, days []itinerary.Day, dayIndex int, d i
 
 	eveningPlace := itinerary.EveningOvernightPlaceID(d)
 	derivedNights := itinerary.DerivedStayNights(days, dayIndex)
+	searchOn := itinerary.LodgingSearchEnabled(trip.LodgingSearch)
+	adults, rooms := itinerary.LodgingSearchOccupancy(trip.LodgingSearch)
 
 	seen := map[string]bool{}
 	addStop := func(s itinerary.Stop) error {
@@ -210,8 +213,10 @@ func buildDayBundle(ctx context.Context, days []itinerary.Day, dayIndex int, d i
 		if (s.Type == "overnight" || s.Type == "hut") && s.Place != "" && s.Place == eveningPlace {
 			nights := itinerary.EffectiveStayNights(s.Booking, derivedNights)
 			sj.Nights = nights
-			if !itinerary.LodgingBooked(s.Booking) && d.Date != "" {
-				u, err := itinerary.BookingSearchURL(s.Name, s.Lat, s.Lon, d.Date, nights)
+			// Booking.com search only when enabled in trip YAML, and only on the
+			// first night of a multi-night stay.
+			if searchOn && !itinerary.LodgingBooked(s.Booking) && d.Date != "" && itinerary.FirstNightOfStay(days, dayIndex) {
+				u, err := itinerary.BookingSearchURL(s.Name, s.Lat, s.Lon, d.Date, nights, adults, rooms)
 				if err == nil {
 					sj.BookingSearchURL = u
 				}

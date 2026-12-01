@@ -96,6 +96,11 @@ func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
 	trip := itinerary.Trip{
 		Trip:  "Stay",
 		Start: "2026-11-10",
+		LodgingSearch: &itinerary.LodgingSearch{
+			Provider: "booking.com",
+			Adults:   2,
+			Rooms:    1,
+		},
 		Places: map[string]itinerary.Place{
 			"a": {Title: "A", Type: "overnight", Lat: 1, Lon: 2},
 			"b": {Title: "B Town", Type: "overnight", Lat: -45.03, Lon: 168.66},
@@ -142,6 +147,19 @@ func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
 		t.Fatalf("dates in %q", evening.BookingSearchURL)
 	}
 
+	// Second night at B: nights still set, but no search link.
+	var night2 *StopJSON
+	for i := range tj.Days[1].Stops {
+		s := &tj.Days[1].Stops[i]
+		if s.Place == "b" && s.Type == "overnight" {
+			night2 = s
+			break
+		}
+	}
+	if night2 == nil || night2.BookingSearchURL != "" {
+		t.Fatalf("second night should omit search url: %+v", night2)
+	}
+
 	var booked *StopJSON
 	for i := range tj.Days[2].Stops {
 		s := &tj.Days[2].Stops[i]
@@ -152,5 +170,37 @@ func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
 	}
 	if booked == nil || booked.Booking == nil || booked.BookingSearchURL != "" {
 		t.Fatalf("booked stop = %+v", booked)
+	}
+}
+
+func TestBuildBookingSearchDisabledWithoutConfig(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "bundle")
+	trip := itinerary.Trip{
+		Trip:  "Stay",
+		Start: "2026-11-10",
+		Places: map[string]itinerary.Place{
+			"a": {Title: "A", Type: "overnight", Lat: 1, Lon: 2},
+			"b": {Title: "B", Type: "overnight", Lat: 3, Lon: 4},
+		},
+		Days: []itinerary.Day{
+			{Day: 1, Title: "To B", Route: []itinerary.Stop{{Place: "a"}, {Place: "b"}}},
+		},
+	}
+	if err := Build(context.Background(), trip, "stay", "", out, routebuild.RouteOptions{Mode: "straight"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "trip.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tj TripJSON
+	if err := json.Unmarshal(b, &tj); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range tj.Days[0].Stops {
+		if s.BookingSearchURL != "" {
+			t.Fatalf("expected no search url without lodging_search, got %+v", s)
+		}
 	}
 }
