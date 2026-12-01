@@ -85,6 +85,25 @@ type MutateResult struct {
 	ViewerUrl *string `json:"viewer_url,omitempty"`
 }
 
+// PlaceBooking defines model for PlaceBooking.
+type PlaceBooking struct {
+	Address *string `json:"address,omitempty"`
+
+	// CheckIn YYYY-MM-DD or RFC3339
+	CheckIn *string `json:"check_in,omitempty"`
+
+	// CheckOut YYYY-MM-DD or RFC3339
+	CheckOut *string `json:"check_out,omitempty"`
+
+	// Kind lodging | flight
+	Kind     string  `json:"kind"`
+	Name     *string `json:"name,omitempty"`
+	Nights   *int    `json:"nights,omitempty"`
+	Source   *string `json:"source,omitempty"`
+	SyncedAt *string `json:"synced_at,omitempty"`
+	Uid      *string `json:"uid,omitempty"`
+}
+
 // PlaceFacilities defines model for PlaceFacilities.
 type PlaceFacilities struct {
 	DrinkingWater *bool `json:"drinking_water,omitempty"`
@@ -122,6 +141,9 @@ type PlaceLogistics struct {
 
 // PlacePatch Partial place catalog upsert (top-level identity fields + optional PlaceInfo)
 type PlacePatch struct {
+	// Booking Confirmed reservation; set null to clear
+	Booking *PlaceBooking `json:"booking,omitempty"`
+
 	// Info Structured enrichment for a place (optional throughout). Does not include title, lat, lon, or type — those belong on the place object itself. Opening hours belong in logistics.opening_hours (not under stats).
 	Info *PlaceInfo `json:"info,omitempty"`
 	Lat  *float32   `json:"lat,omitempty"`
@@ -234,7 +256,10 @@ type TripPatch struct {
 	// SwapDays Exactly two day numbers whose entire day bodies are exchanged (reorder). Do not use for changing an overnight or day endpoint — that needs route edits on the affected days (and the next day's start), not a swap.
 	SwapDays *[]int `json:"swap_days,omitempty"`
 
-	// UpdateDay Partial update of one existing day (omit fields to leave unchanged)
+	// UpdateDay Partial update of one existing day's narrative/flags only (title, notes,
+	// hike, ferry, photo). Omit fields to leave unchanged.
+	// Do NOT put route or stops here — use upsert_stop (list route|stops) after
+	// creating the place under places, or replaceDayRoutes for overnight/endpoints.
 	UpdateDay *UpdateDay `json:"update_day,omitempty"`
 
 	// UpsertStop Add or update a stop ref by place id on route or stops. If that place id is not already on the list, it is appended. For overnight/endpoint or full route replacement, use replaceDayRoutes instead. place must be a kebab-case id that exists in places (not a display title).
@@ -252,7 +277,10 @@ type TripSummary struct {
 	VersionId     *string `json:"version_id,omitempty"`
 }
 
-// UpdateDay Partial update of one existing day (omit fields to leave unchanged)
+// UpdateDay Partial update of one existing day's narrative/flags only (title, notes,
+// hike, ferry, photo). Omit fields to leave unchanged.
+// Do NOT put route or stops here — use upsert_stop (list route|stops) after
+// creating the place under places, or replaceDayRoutes for overnight/endpoints.
 type UpdateDay struct {
 	Day   int   `json:"day"`
 	Ferry *bool `json:"ferry,omitempty"`

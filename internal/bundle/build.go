@@ -44,16 +44,19 @@ type DayJSON struct {
 
 // StopJSON is a stop in trip.json.
 type StopJSON struct {
-	Place        string               `json:"place,omitempty"`
-	Name         string               `json:"name"`
-	Type         string               `json:"type,omitempty"`
-	Lat          float64              `json:"lat"`
-	Lon          float64              `json:"lon"`
-	Notes        string               `json:"notes,omitempty"`
-	Photo        string               `json:"photo,omitempty"`
-	PhotoCaption string               `json:"photo_caption,omitempty"`
-	MapsURL      string               `json:"maps_url,omitempty"`
-	Info         *itinerary.PlaceInfo `json:"info,omitempty"`
+	Place            string                  `json:"place,omitempty"`
+	Name             string                  `json:"name"`
+	Type             string                  `json:"type,omitempty"`
+	Lat              float64                 `json:"lat"`
+	Lon              float64                 `json:"lon"`
+	Notes            string                  `json:"notes,omitempty"`
+	Photo            string                  `json:"photo,omitempty"`
+	PhotoCaption     string                  `json:"photo_caption,omitempty"`
+	MapsURL          string                  `json:"maps_url,omitempty"`
+	Info             *itinerary.PlaceInfo    `json:"info,omitempty"`
+	Booking          *itinerary.PlaceBooking `json:"booking,omitempty"`
+	Nights           int                     `json:"nights,omitempty"`
+	BookingSearchURL string                  `json:"booking_search_url,omitempty"`
 }
 
 type geoFeatureCollection struct {
@@ -88,6 +91,9 @@ func dayKind(d itinerary.Day) string {
 // Build writes a PWA bundle for trip id into outDir.
 // inputDir is used to resolve relative photo paths (may be empty).
 func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, opts routebuild.RouteOptions) error {
+	if err := itinerary.ResolveDayDates(&t); err != nil {
+		return err
+	}
 	if err := itinerary.ResolvePlaces(&t); err != nil {
 		return err
 	}
@@ -105,8 +111,8 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	}
 	tj := TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units}
 
-	for _, d := range t.Days {
-		dj, err := buildDayBundle(ctx, d, inputDir, outDir, opts, photoMap)
+	for i, d := range t.Days {
+		dj, err := buildDayBundle(ctx, t.Days, i, d, inputDir, outDir, opts, photoMap)
 		if err != nil {
 			return fmt.Errorf("day %d: %w", d.Day, err)
 		}
@@ -145,7 +151,7 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	return writeServiceWorker(outDir, tj)
 }
 
-func buildDayBundle(ctx context.Context, d itinerary.Day, inputDir, outDir string, opts routebuild.RouteOptions, photoMap map[string]string) (DayJSON, error) {
+func buildDayBundle(ctx context.Context, days []itinerary.Day, dayIndex int, d itinerary.Day, inputDir, outDir string, opts routebuild.RouteOptions, photoMap map[string]string) (DayJSON, error) {
 	geoName := fmt.Sprintf("geo/day-%02d.json", d.Day)
 	dj := DayJSON{
 		Day:          d.Day,
@@ -168,6 +174,9 @@ func buildDayBundle(ctx context.Context, d itinerary.Day, inputDir, outDir strin
 		dj.Photo = rel
 	}
 
+	eveningPlace := itinerary.EveningOvernightPlaceID(d)
+	derivedNights := itinerary.DerivedStayNights(days, dayIndex)
+
 	seen := map[string]bool{}
 	addStop := func(s itinerary.Stop) error {
 		if s.Type == "via" {
@@ -188,6 +197,7 @@ func buildDayBundle(ctx context.Context, d itinerary.Day, inputDir, outDir strin
 			PhotoCaption: s.PhotoCaption,
 			MapsURL:      s.MapsURL,
 			Info:         s.Info,
+			Booking:      s.Booking,
 		}
 		if s.Photo != "" {
 			rel, err := copyPhoto(s.Photo, inputDir, outDir, photoMap)
@@ -195,6 +205,17 @@ func buildDayBundle(ctx context.Context, d itinerary.Day, inputDir, outDir strin
 				return err
 			}
 			sj.Photo = rel
+		}
+		// Evening lodging only (not morning "depart").
+		if (s.Type == "overnight" || s.Type == "hut") && s.Place != "" && s.Place == eveningPlace {
+			nights := itinerary.EffectiveStayNights(s.Booking, derivedNights)
+			sj.Nights = nights
+			if !itinerary.LodgingBooked(s.Booking) && d.Date != "" {
+				u, err := itinerary.BookingSearchURL(s.Name, s.Lat, s.Lon, d.Date, nights)
+				if err == nil {
+					sj.BookingSearchURL = u
+				}
+			}
 		}
 		dj.Stops = append(dj.Stops, sj)
 		return nil

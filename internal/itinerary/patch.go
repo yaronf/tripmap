@@ -264,6 +264,7 @@ func mergePlace(cur Place, raw any) (Place, error) {
 		PhotoCaption *string          `json:"photo_caption"`
 		MapsURL      *string          `json:"maps_url"`
 		Info         *json.RawMessage `json:"info"`
+		Booking      *json.RawMessage `json:"booking"`
 	}
 	if err := decodeJSONStrict(b, &patch, "PlacePatch", placePatchFields); err != nil {
 		return cur, err
@@ -298,6 +299,22 @@ func mergePlace(cur Place, raw any) (Place, error) {
 			return cur, err
 		}
 		cur.Info = merged
+	}
+	if rawMap, ok := raw.(map[string]any); ok {
+		if v, has := rawMap["booking"]; has {
+			if v == nil {
+				cur.Booking = nil
+			} else if patch.Booking != nil && string(*patch.Booking) != "null" {
+				var b PlaceBooking
+				if err := decodeJSONStrict(*patch.Booking, &b, "PlaceBooking", placeBookingFields); err != nil {
+					return cur, err
+				}
+				if strings.TrimSpace(b.Kind) == "" {
+					return cur, fmt.Errorf("PlaceBooking: kind is required")
+				}
+				cur.Booking = &b
+			}
+		}
 	}
 	return cur, nil
 }
@@ -356,7 +373,8 @@ func mergePlaceInfo(cur *PlaceInfo, raw json.RawMessage) (*PlaceInfo, error) {
 }
 
 var placeInfoFields = []string{"source", "links", "stats", "logistics", "facilities", "warnings", "highlights"}
-var placePatchFields = []string{"title", "lat", "lon", "type", "notes", "photo", "photo_caption", "maps_url", "info"}
+var placePatchFields = []string{"title", "lat", "lon", "type", "notes", "photo", "photo_caption", "maps_url", "info", "booking"}
+var placeBookingFields = []string{"kind", "name", "address", "check_in", "check_out", "nights", "source", "uid", "synced_at"}
 var placeStatsFields = []string{"distance_km", "duration", "ascent_m", "difficulty"}
 var placeLogisticsFields = []string{"parking", "opening_hours", "booking_required"}
 

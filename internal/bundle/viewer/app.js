@@ -302,6 +302,43 @@
     if (marker) marker.openPopup();
   }
 
+  function nightsLabel(n) {
+    if (!n || n < 1) return "";
+    return n === 1 ? "1 night" : `${n} nights`;
+  }
+
+  function formatStayBlock(stop) {
+    const booking = stop?.booking;
+    const isLodging = booking && String(booking.kind || "").toLowerCase() === "lodging";
+    if (isLodging) {
+      const name = booking.name || stop.name || "Stay";
+      const bits = [];
+      const nLabel = nightsLabel(booking.nights || stop.nights);
+      if (nLabel) bits.push(nLabel);
+      if (booking.check_in && booking.check_out) {
+        bits.push(`${booking.check_in} → ${booking.check_out}`);
+      } else if (booking.check_in) {
+        bits.push(`from ${booking.check_in}`);
+      }
+      const addr = booking.address
+        ? `<p class="stop-booking-address">${escapeHtml(booking.address)}</p>`
+        : "";
+      return `<div class="stop-booking" aria-label="Booking">
+        <p class="stop-booking-name">${escapeHtml(name)}</p>
+        ${bits.length ? `<p class="stop-booking-meta">${escapeHtml(bits.join(" · "))}</p>` : ""}
+        ${addr}
+      </div>`;
+    }
+    if (stop?.booking_search_url) {
+      const nLabel = nightsLabel(stop.nights);
+      const label = nLabel ? `Find lodging (${nLabel})` : "Find lodging";
+      return `<p class="stop-booking-search"><a class="booking-link" href="${escapeAttr(
+        stop.booking_search_url
+      )}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a></p>`;
+    }
+    return "";
+  }
+
   function formatStopInfo(info) {
     if (!info) return "";
     const parts = [];
@@ -495,6 +532,7 @@
         const stopNotes = s.notes
           ? `<p class="stop-notes">${escapeHtml(s.notes)}</p>`
           : "";
+        const stayHtml = formatStayBlock(s);
         const mapsLink = mapsLinkHTML(s);
         const stopKey = stopMarkerKey(d.day, s);
         return `<li class="stop" data-stop-key="${escapeAttr(stopKey)}">
@@ -511,6 +549,7 @@
           ${mapsLink}
         </div>
         ${stopNotes}
+        ${stayHtml}
         ${
           s.photo
             ? `<img class="stop-thumb" src="${escapeAttr(s.photo)}" alt="" aria-label="${escapeAttr(stopCap)}" title="${escapeAttr(stopCap)}" loading="lazy" data-photo="${escapeAttr(s.photo)}" data-caption="${escapeAttr(stopCap)}" />`

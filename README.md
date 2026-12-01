@@ -76,6 +76,8 @@ places:
     lat: 52.3676
     lon: 4.9041
     type: overnight
+    # optional confirmed stay; omit → viewer offers a Booking.com search
+    # booking: { kind: lodging, name: "…", check_in: "2026-06-22", check_out: "2026-06-24", nights: 2 }
   pancake-rocks:
     title: Pancake Rocks
     lat: -42.1148

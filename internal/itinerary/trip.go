@@ -13,6 +13,21 @@ type Place struct {
 	// When empty, the pin opens a lat/lon search.
 	MapsURL string     `yaml:"maps_url,omitempty" json:"maps_url,omitempty"`
 	Info    *PlaceInfo `yaml:"info,omitempty" json:"info,omitempty"`
+	// Booking is a confirmed reservation (lodging or flight). Omit when not booked.
+	Booking *PlaceBooking `yaml:"booking,omitempty" json:"booking,omitempty"`
+}
+
+// PlaceBooking is structured reservation data on a catalog place.
+type PlaceBooking struct {
+	Kind     string `yaml:"kind" json:"kind"` // lodging | flight
+	Name     string `yaml:"name,omitempty" json:"name,omitempty"`
+	Address  string `yaml:"address,omitempty" json:"address,omitempty"`
+	CheckIn  string `yaml:"check_in,omitempty" json:"check_in,omitempty"`   // YYYY-MM-DD or RFC3339
+	CheckOut string `yaml:"check_out,omitempty" json:"check_out,omitempty"` // YYYY-MM-DD or RFC3339
+	Nights   int    `yaml:"nights,omitempty" json:"nights,omitempty"`
+	Source   string `yaml:"source,omitempty" json:"source,omitempty"`
+	UID      string `yaml:"uid,omitempty" json:"uid,omitempty"`
+	SyncedAt string `yaml:"synced_at,omitempty" json:"synced_at,omitempty"`
 }
 
 // PlaceInfo is structured enrichment (typically AI-generated). Optional throughout.
@@ -70,10 +85,11 @@ type Stop struct {
 	PhotoCaption string `yaml:"photo_caption,omitempty" json:"photo_caption,omitempty"`
 	MapsURL      string `yaml:"maps_url,omitempty" json:"maps_url,omitempty"`
 
-	Name string     `yaml:"-" json:"-"`
-	Lat  float64    `yaml:"-" json:"-"`
-	Lon  float64    `yaml:"-" json:"-"`
-	Info *PlaceInfo `yaml:"-" json:"-"`
+	Name    string        `yaml:"-" json:"-"`
+	Lat     float64       `yaml:"-" json:"-"`
+	Lon     float64       `yaml:"-" json:"-"`
+	Info    *PlaceInfo    `yaml:"-" json:"-"`
+	Booking *PlaceBooking `yaml:"-" json:"-"`
 }
 
 // Day is one day of the trip. Route explicitly defines the line, while Stops

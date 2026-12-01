@@ -89,3 +89,68 @@ func TestBuildTripBundleStraight(t *testing.T) {
 		t.Fatalf("index.html missing viewer assets")
 	}
 }
+
+func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "bundle")
+	trip := itinerary.Trip{
+		Trip:  "Stay",
+		Start: "2026-11-10",
+		Places: map[string]itinerary.Place{
+			"a": {Title: "A", Type: "overnight", Lat: 1, Lon: 2},
+			"b": {Title: "B Town", Type: "overnight", Lat: -45.03, Lon: 168.66},
+			"c": {
+				Title: "C Booked", Type: "overnight", Lat: 3, Lon: 4,
+				Booking: &itinerary.PlaceBooking{Kind: "lodging", Name: "C Hotel", Nights: 1, CheckIn: "2026-11-12", CheckOut: "2026-11-13"},
+			},
+		},
+		Days: []itinerary.Day{
+			{Day: 1, Title: "To B", Route: []itinerary.Stop{{Place: "a"}, {Place: "b"}}},
+			{Day: 2, Title: "Stay B", Route: []itinerary.Stop{{Place: "b"}}},
+			{Day: 3, Title: "To C", Route: []itinerary.Stop{{Place: "b"}, {Place: "c"}}},
+		},
+	}
+	if err := Build(context.Background(), trip, "stay", "", out, routebuild.RouteOptions{Mode: "straight"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "trip.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tj TripJSON
+	if err := json.Unmarshal(b, &tj); err != nil {
+		t.Fatal(err)
+	}
+	var evening *StopJSON
+	for i := range tj.Days[0].Stops {
+		s := &tj.Days[0].Stops[i]
+		if s.Place == "b" && s.Type == "overnight" {
+			evening = s
+			break
+		}
+	}
+	if evening == nil {
+		t.Fatalf("missing evening B: %+v", tj.Days[0].Stops)
+	}
+	if evening.Nights != 2 {
+		t.Fatalf("nights=%d want 2", evening.Nights)
+	}
+	if evening.BookingSearchURL == "" || !strings.Contains(evening.BookingSearchURL, "booking.com") {
+		t.Fatalf("search url %q", evening.BookingSearchURL)
+	}
+	if !strings.Contains(evening.BookingSearchURL, "checkin=2026-11-10") || !strings.Contains(evening.BookingSearchURL, "checkout=2026-11-12") {
+		t.Fatalf("dates in %q", evening.BookingSearchURL)
+	}
+
+	var booked *StopJSON
+	for i := range tj.Days[2].Stops {
+		s := &tj.Days[2].Stops[i]
+		if s.Place == "c" && s.Type == "overnight" {
+			booked = s
+			break
+		}
+	}
+	if booked == nil || booked.Booking == nil || booked.BookingSearchURL != "" {
+		t.Fatalf("booked stop = %+v", booked)
+	}
+}

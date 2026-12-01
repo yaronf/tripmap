@@ -502,6 +502,38 @@ components:
           description: Google Maps place URL for the viewer pin; when set, overrides lat/lon search
         info:
           $ref: "#/components/schemas/PlaceInfo"
+        booking:
+          nullable: true
+          description: Confirmed reservation; set null to clear
+          allOf:
+            - $ref: "#/components/schemas/PlaceBooking"
+    PlaceBooking:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          description: lodging | flight
+        name:
+          type: string
+        address:
+          type: string
+        check_in:
+          type: string
+          description: YYYY-MM-DD or RFC3339
+        check_out:
+          type: string
+          description: YYYY-MM-DD or RFC3339
+        nights:
+          type: integer
+          minimum: 1
+        source:
+          type: string
+        uid:
+          type: string
+        synced_at:
+          type: string
     DayPatch:
       type: object
       additionalProperties: false

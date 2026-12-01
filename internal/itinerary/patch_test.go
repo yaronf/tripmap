@@ -173,6 +173,47 @@ func TestApplyPatchPlacesMapsURL(t *testing.T) {
 	}
 }
 
+func TestApplyPatchPlacesBooking(t *testing.T) {
+	trip := Trip{
+		Trip: "T",
+		Places: map[string]Place{
+			"lodge": {Title: "Lodge", Lat: 1, Lon: 2, Type: "overnight"},
+		},
+		Days: []Day{{Day: 1, Title: "D", Route: []Stop{{Place: "lodge", Type: "overnight"}}}},
+	}
+	err := ApplyPatch(&trip, Patch{
+		Places: map[string]any{
+			"lodge": map[string]any{
+				"booking": map[string]any{
+					"kind":     "lodging",
+					"name":     "Lodge Motel",
+					"check_in": "2026-11-10",
+					"check_out": "2026-11-13",
+					"nights":   3,
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := trip.Places["lodge"].Booking
+	if b == nil || b.Kind != "lodging" || b.Nights != 3 || b.Name != "Lodge Motel" {
+		t.Fatalf("booking = %+v", b)
+	}
+	err = ApplyPatch(&trip, Patch{
+		Places: map[string]any{
+			"lodge": map[string]any{"booking": nil},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trip.Places["lodge"].Booking != nil {
+		t.Fatal("expected booking cleared")
+	}
+}
+
 func TestApplyPatchNewPlaceTitleUnderInfo(t *testing.T) {
 	trip := Trip{
 		Trip:   "T",
