@@ -53,7 +53,7 @@ func ViewerDayStops(d itinerary.Day) []itinerary.Stop {
 	if len(route) >= 2 {
 		start, end := route[0], route[len(route)-1]
 		startOut := start
-		if start.Type == "overnight" && dayHasLaterOvernight(d, start) {
+		if shouldLabelMorningDepart(d, start, end, route) {
 			startOut.Type = "depart"
 		}
 		add(startOut)
@@ -76,17 +76,43 @@ func ViewerDayStops(d itinerary.Day) []itinerary.Stop {
 	return out
 }
 
+func isLodgingType(t string) bool {
+	return t == "overnight" || t == "hut"
+}
+
+// shouldLabelMorningDepart marks the first lodging pin as "depart" when the day
+// also has an evening lodging entry. That includes out-and-back same-place days
+// (overnight → attractions → same overnight): without relabeling, add(end) is
+// deduped and the evening stay vanishes from the list.
+func shouldLabelMorningDepart(d itinerary.Day, start, end itinerary.Stop, route []itinerary.Stop) bool {
+	if !isLodgingType(start.Type) {
+		return false
+	}
+	if dayHasLaterOvernight(d, start) {
+		return true
+	}
+	if !sameStop(start, end) || !isLodgingType(end.Type) {
+		return false
+	}
+	// Same place at both ends: only split into depart + overnight when something
+	// happens in between (mid-route pins or side stops).
+	if len(route) > 2 {
+		return true
+	}
+	return len(d.Stops) > 0
+}
+
 func dayHasLaterOvernight(d itinerary.Day, start itinerary.Stop) bool {
 	for i, s := range d.Route {
 		if i == 0 {
 			continue
 		}
-		if s.Type == "overnight" && !sameStop(s, start) {
+		if isLodgingType(s.Type) && !sameStop(s, start) {
 			return true
 		}
 	}
 	for _, s := range d.Stops {
-		if s.Type == "overnight" && !sameStop(s, start) {
+		if isLodgingType(s.Type) && !sameStop(s, start) {
 			return true
 		}
 	}
