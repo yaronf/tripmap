@@ -147,7 +147,10 @@ func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
 		t.Fatalf("dates in %q", evening.BookingSearchURL)
 	}
 
-	// Second night at B: nights still set, but no search link.
+	if evening.StayPhase != "arrive" {
+		t.Fatalf("first night stay_phase=%q", evening.StayPhase)
+	}
+	// Second night at B: continue phase, no search link.
 	var night2 *StopJSON
 	for i := range tj.Days[1].Stops {
 		s := &tj.Days[1].Stops[i]
@@ -156,8 +159,8 @@ func TestBuildBookingSearchForUnbookedStay(t *testing.T) {
 			break
 		}
 	}
-	if night2 == nil || night2.BookingSearchURL != "" {
-		t.Fatalf("second night should omit search url: %+v", night2)
+	if night2 == nil || night2.BookingSearchURL != "" || night2.StayPhase != "continue" {
+		t.Fatalf("second night should be continue without search: %+v", night2)
 	}
 
 	var booked *StopJSON

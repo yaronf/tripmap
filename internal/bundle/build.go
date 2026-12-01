@@ -56,6 +56,8 @@ type StopJSON struct {
 	Info             *itinerary.PlaceInfo    `json:"info,omitempty"`
 	Booking          *itinerary.PlaceBooking `json:"booking,omitempty"`
 	Nights           int                     `json:"nights,omitempty"`
+	// StayPhase is set on evening lodging: "arrive" (first night) or "continue".
+	StayPhase        string                  `json:"stay_phase,omitempty"`
 	BookingSearchURL string                  `json:"booking_search_url,omitempty"`
 }
 
@@ -213,9 +215,15 @@ func buildDayBundle(ctx context.Context, trip itinerary.Trip, dayIndex int, d it
 		if (s.Type == "overnight" || s.Type == "hut") && s.Place != "" && s.Place == eveningPlace {
 			nights := itinerary.EffectiveStayNights(s.Booking, derivedNights)
 			sj.Nights = nights
+			first := itinerary.FirstNightOfStay(days, dayIndex)
+			if first {
+				sj.StayPhase = "arrive"
+			} else {
+				sj.StayPhase = "continue"
+			}
 			// Booking.com search only when enabled in trip YAML, and only on the
 			// first night of a multi-night stay.
-			if searchOn && !itinerary.LodgingBooked(s.Booking) && d.Date != "" && itinerary.FirstNightOfStay(days, dayIndex) {
+			if searchOn && !itinerary.LodgingBooked(s.Booking) && d.Date != "" && first {
 				u, err := itinerary.BookingSearchURL(s.Name, s.Lat, s.Lon, d.Date, nights, adults, rooms)
 				if err == nil {
 					sj.BookingSearchURL = u

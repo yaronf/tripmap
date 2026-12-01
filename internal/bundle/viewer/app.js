@@ -307,11 +307,43 @@
     return n === 1 ? "1 night" : `${n} nights`;
   }
 
+  /** Prefer a clock time when check_out is RFC3339; otherwise the raw date string. */
+  function formatCheckoutTime(checkOut) {
+    const raw = String(checkOut || "").trim();
+    if (!raw) return "";
+    if (/T/.test(raw)) {
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      }
+    }
+    return raw;
+  }
+
   function formatStayBlock(stop) {
     const booking = stop?.booking;
     const isLodging = booking && String(booking.kind || "").toLowerCase() === "lodging";
+
+    // Morning depart: check-out time is usually the only useful booking detail.
+    if (stop?.type === "depart") {
+      if (!isLodging) return "";
+      const when = formatCheckoutTime(booking.check_out);
+      if (!when) return "";
+      return `<p class="stop-booking-meta" aria-label="Check-out">Check-out ${escapeHtml(when)}</p>`;
+    }
+
     if (isLodging) {
       const name = booking.name || stop.name || "Stay";
+      const addr = booking.address
+        ? `<p class="stop-booking-address">${escapeHtml(booking.address)}</p>`
+        : "";
+      // Later nights of the same stay: name + address only.
+      if (stop.stay_phase === "continue") {
+        return `<div class="stop-booking" aria-label="Stay">
+          <p class="stop-booking-name">${escapeHtml(name)}</p>
+          ${addr}
+        </div>`;
+      }
       const bits = [];
       const nLabel = nightsLabel(booking.nights || stop.nights);
       if (nLabel) bits.push(nLabel);
@@ -320,9 +352,6 @@
       } else if (booking.check_in) {
         bits.push(`from ${booking.check_in}`);
       }
-      const addr = booking.address
-        ? `<p class="stop-booking-address">${escapeHtml(booking.address)}</p>`
-        : "";
       return `<div class="stop-booking" aria-label="Booking">
         <p class="stop-booking-name">${escapeHtml(name)}</p>
         ${bits.length ? `<p class="stop-booking-meta">${escapeHtml(bits.join(" · "))}</p>` : ""}
