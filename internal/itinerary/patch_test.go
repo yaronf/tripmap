@@ -268,8 +268,72 @@ func TestApplyPatchNewPlaceMissingTitle(t *testing.T) {
 			},
 		},
 	})
-	if err == nil || !strings.Contains(err.Error(), "top-level title is required") {
+	if err == nil || !strings.Contains(err.Error(), "missing: title") {
 		t.Fatalf("expected missing-title error, got %v", err)
+	}
+}
+
+func TestApplyPatchNewPlaceMissingCoords(t *testing.T) {
+	trip := Trip{
+		Trip:   "T",
+		Places: map[string]Place{"a": {Title: "A", Lat: 1, Lon: 2, Type: "overnight"}},
+		Days:   []Day{{Day: 1, Title: "D", Route: []Stop{{Place: "a"}}}},
+	}
+	err := ApplyPatch(&trip, Patch{
+		Places: map[string]any{
+			"null-island": map[string]any{
+				"title": "Somewhere",
+				"type":  "attraction",
+			},
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "missing: lat, lon") {
+		t.Fatalf("expected missing lat/lon error, got %v", err)
+	}
+	if _, ok := trip.Places["null-island"]; ok {
+		t.Fatal("place must not be saved without coordinates")
+	}
+}
+
+func TestApplyPatchNewPlaceMissingType(t *testing.T) {
+	trip := Trip{
+		Trip:   "T",
+		Places: map[string]Place{"a": {Title: "A", Lat: 1, Lon: 2, Type: "overnight"}},
+		Days:   []Day{{Day: 1, Title: "D", Route: []Stop{{Place: "a"}}}},
+	}
+	err := ApplyPatch(&trip, Patch{
+		Places: map[string]any{
+			"greymouth": map[string]any{
+				"title": "Greymouth",
+				"lat":   -42.45,
+				"lon":   171.21,
+			},
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "missing: type") {
+		t.Fatalf("expected missing-type error, got %v", err)
+	}
+}
+
+func TestApplyPatchUpdatePlaceOmitsCoords(t *testing.T) {
+	trip := Trip{
+		Trip: "T",
+		Places: map[string]Place{
+			"trail": {Title: "Trail", Lat: -41.2, Lon: 174.8, Type: "trailhead"},
+		},
+		Days: []Day{{Day: 1, Title: "Hike", Stops: []Stop{{Place: "trail"}}}},
+	}
+	err := ApplyPatch(&trip, Patch{
+		Places: map[string]any{
+			"trail": map[string]any{"notes": "Bring water"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := trip.Places["trail"]
+	if p.Notes != "Bring water" || p.Lat != -41.2 || p.Lon != 174.8 {
+		t.Fatalf("update corrupted place: %+v", p)
 	}
 }
 

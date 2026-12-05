@@ -479,18 +479,24 @@ components:
     PlacePatch:
       type: object
       additionalProperties: false
-      description: Partial place catalog upsert (top-level identity fields + optional PlaceInfo)
+      description: |
+        Partial place catalog upsert (top-level identity fields + optional PlaceInfo).
+        Creating a new place id requires title, lat, lon, and type at the top level
+        (server rejects creates that omit coordinates). Updating an existing place
+        may omit any of those fields.
       properties:
         title:
           type: string
-          description: Display name; required on the place for new ids (not under info)
+          description: Display name; required when creating a new place id (not under info)
         lat:
           type: number
+          description: Required when creating a new place id
         lon:
           type: number
+          description: Required when creating a new place id
         type:
           type: string
-          description: e.g. overnight, restaurant, attraction, via
+          description: e.g. overnight, restaurant, attraction, via; required when creating a new place id
         notes:
           type: string
         photo:

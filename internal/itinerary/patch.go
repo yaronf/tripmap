@@ -131,8 +131,10 @@ func ApplyPatch(t *Trip, p Patch) error {
 			if err != nil {
 				return fmt.Errorf("places.%s: %w", id, err)
 			}
-			if !ok && strings.TrimSpace(merged.Title) == "" {
-				return fmt.Errorf("places.%s: top-level title is required for new places (not under info); also set lat, lon, type", id)
+			if !ok {
+				if err := validateNewPlace(id, merged, raw); err != nil {
+					return err
+				}
 			}
 			t.Places[id] = merged
 		}
@@ -221,6 +223,31 @@ func dayPatchHasKey(raw any, key string) bool {
 	}
 	_, ok = m[key]
 	return ok
+}
+
+// validateNewPlace requires title/lat/lon/type when creating a catalog place.
+// Updates may omit coordinates; creates must supply them (otherwise Lat/Lon
+// default to 0,0 and look like a successful Null Island pin).
+// Imperative for now: PlacePatch is shared create/update; see github.com/yaronf/tripmap/issues/14.
+func validateNewPlace(id string, p Place, raw any) error {
+	m, _ := raw.(map[string]any)
+	var missing []string
+	if strings.TrimSpace(p.Title) == "" {
+		missing = append(missing, "title")
+	}
+	if _, has := m["lat"]; !has {
+		missing = append(missing, "lat")
+	}
+	if _, has := m["lon"]; !has {
+		missing = append(missing, "lon")
+	}
+	if strings.TrimSpace(p.Type) == "" {
+		missing = append(missing, "type")
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("places.%s: new places require title, lat, lon, and type at the top level (missing: %s)", id, strings.Join(missing, ", "))
 }
 
 // checkPlacePatchShape catches common agent mistakes before silent field drops.

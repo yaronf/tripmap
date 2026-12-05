@@ -139,15 +139,22 @@ type PlaceLogistics struct {
 	Parking      *string `json:"parking,omitempty"`
 }
 
-// PlacePatch Partial place catalog upsert (top-level identity fields + optional PlaceInfo)
+// PlacePatch Partial place catalog upsert (top-level identity fields + optional PlaceInfo).
+// Creating a new place id requires title, lat, lon, and type at the top level
+// (server rejects creates that omit coordinates). Updating an existing place
+// may omit any of those fields.
 type PlacePatch struct {
 	// Booking Confirmed reservation; set null to clear
 	Booking *PlaceBooking `json:"booking,omitempty"`
 
 	// Info Structured enrichment for a place (optional throughout). Does not include title, lat, lon, or type — those belong on the place object itself. Opening hours belong in logistics.opening_hours (not under stats).
 	Info *PlaceInfo `json:"info,omitempty"`
-	Lat  *float32   `json:"lat,omitempty"`
-	Lon  *float32   `json:"lon,omitempty"`
+
+	// Lat Required when creating a new place id
+	Lat *float32 `json:"lat,omitempty"`
+
+	// Lon Required when creating a new place id
+	Lon *float32 `json:"lon,omitempty"`
 
 	// MapsUrl Google Maps place URL for the viewer pin; when set, overrides lat/lon search
 	MapsUrl      *string `json:"maps_url,omitempty"`
@@ -155,10 +162,10 @@ type PlacePatch struct {
 	Photo        *string `json:"photo,omitempty"`
 	PhotoCaption *string `json:"photo_caption,omitempty"`
 
-	// Title Display name; required on the place for new ids (not under info)
+	// Title Display name; required when creating a new place id (not under info)
 	Title *string `json:"title,omitempty"`
 
-	// Type e.g. overnight, restaurant, attraction, via
+	// Type e.g. overnight, restaurant, attraction, via; required when creating a new place id
 	Type *string `json:"type,omitempty"`
 }
 
