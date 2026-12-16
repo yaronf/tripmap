@@ -1,14 +1,14 @@
 # Runbook: in-viewer chat (Persona + Eino)
 
-Hellō-signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pane (Persona). The backend agent is Eino OpenAI **Responses** (`gpt-5-mini` by default) with hosted **`web_search`** (discovery only; low context; not on yes/confirm turns) plus in-process itinerary tools. Tool implementations share `internal/tripops` with HTTP/MCP (chat binders only fix trip id, viewer-day defaults, logging).
+Hellō-signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pane (Persona). The backend agent is Eino OpenAI **Responses** (`gpt-6.1-terra` by default) with hosted **`web_search`** (discovery only; low context; not on yes/confirm turns) plus in-process itinerary tools. Tool implementations share `internal/tripops` with HTTP/MCP (chat binders only fix trip id, viewer-day defaults, logging).
 
 ## Enable
 
 1. **ACL:** `config/users.csv` column `chat` = `yes` / `true` / `1` (see `users.example.csv`). Rows without `chat` can still sign in.
-2. **OpenAI:** set `OPENAI_API_KEY` or `OPENAI_SECRET_JSON` (`{"api_key":"sk-..."}`). Optional `OPENAI_MODEL` (default `gpt-5-mini`). Hosted `web_search` uses the same key (OpenAI bills search separately).
+2. **OpenAI:** set `OPENAI_API_KEY` or `OPENAI_SECRET_JSON` (`{"api_key":"sk-..."}`). Optional `OPENAI_MODEL` (default `gpt-6.1-terra`). Hosted `web_search` uses the same key (OpenAI bills search separately).
 3. Without a key, chat dark-ships: `/auth/me` → `chat_enabled: false`, `POST …/api/chat` → 503.
 
-Deploy: compute injects `OPENAI_SECRET_JSON` from Secrets Manager `tripmap/openai` and sets `OPENAI_MODEL=gpt-5-mini`. Bake `users.csv` with chat ACL into the image (same as Hellō allowlist).
+Deploy: compute injects `OPENAI_SECRET_JSON` from Secrets Manager `tripmap/openai` and sets `OPENAI_MODEL=gpt-6.1-terra`. Bake `users.csv` with chat ACL into the image (same as Hellō allowlist).
 
 ## Local smoke
 

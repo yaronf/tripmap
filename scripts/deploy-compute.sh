@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build/push tripmapd to ECR and update tripmap-compute (EC2 + Docker).
 #
-# Viewer JS/CSS/icons are served from this image, not copied onto S3. To
-# update the PWA, deploy a new tag — do not aws s3 cp viewer files.
+# Viewer JS/CSS/icons and the generated sw.js are served from this image, not
+# copied onto S3. To update the PWA, deploy a new tag — do not aws s3 cp
+# viewer files.
 #
 # Identity: tripmap-deploy (aws login). Requires Phase B deploy-iam update.
 #
@@ -256,7 +257,7 @@ docker run -d --name tripmapd --restart=always \
   -e PUBLIC_BASE_URL=${PUBLIC_BASE_URL} \
   -e DESCOPE_PROJECT_ID=${DESCOPE_PROJECT_ID} \
   -e GOOGLE_SITE_VERIFICATION=${GOOGLE_SITE_VERIFICATION} \
-  -e OPENAI_MODEL=gpt-5-mini \
+  -e OPENAI_MODEL=gpt-6.1-terra \
   -e AGENT_BEARER_SECRET_ARN=${AGENT_ARN} \
   -e SESSION_SECRET_ARN=${SESSION_ARN} \
   -e OPENAI_SECRET_ARN=${OPENAI_ARN} \

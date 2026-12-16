@@ -378,7 +378,7 @@ Resources:
                 -e PUBLIC_BASE_URL="${PublicBaseURL}" \
                 -e DESCOPE_PROJECT_ID="${DescopeProjectID}" \
                 -e GOOGLE_SITE_VERIFICATION="${GoogleSiteVerification}" \
-                -e OPENAI_MODEL=gpt-5-mini \
+                -e OPENAI_MODEL=gpt-6.1-terra \
                 -e AGENT_BEARER_SECRET_ARN="${AgentBearerSecretArn}" \
                 -e SESSION_SECRET_ARN="${HelloSessionSecretArn}" \
                 -e OPENAI_SECRET_ARN="${OpenAISecretArn}" \

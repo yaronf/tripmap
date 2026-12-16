@@ -44,7 +44,7 @@ func LoadConfig() (Config, error) {
 		DescopeProjectID:       strings.TrimSpace(os.Getenv("DESCOPE_PROJECT_ID")),
 		SessionSecret:          resolveSessionSecret(),
 		OpenAIAPIKey:           resolveOpenAIAPIKey(),
-		OpenAIModel:            envOr("OPENAI_MODEL", "gpt-5-mini"),
+		OpenAIModel:            envOr("OPENAI_MODEL", "gpt-6.1-terra"),
 		ContactEmail:           strings.TrimSpace(os.Getenv("CONTACT_EMAIL")),
 		GoogleSiteVerification: strings.TrimSpace(os.Getenv("GOOGLE_SITE_VERIFICATION")),
 	}

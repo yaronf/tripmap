@@ -16,7 +16,7 @@ import (
 
 const (
 	defaultMaxIter = 24
-	defaultModel   = "gpt-5-mini"
+	defaultModel   = "gpt-6.1-terra"
 	mcpInstructions = "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
 		"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
 		"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
