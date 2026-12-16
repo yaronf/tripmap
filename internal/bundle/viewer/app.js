@@ -307,17 +307,54 @@
     return n === 1 ? "1 night" : `${n} nights`;
   }
 
-  /** Prefer a clock time when check_out is RFC3339; otherwise the raw date string. */
+  const BOOKING_INSTANT =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+  /** Parse YYYY-MM-DD or RFC3339 without shifting the stored wall clock. */
+  function parseBookingInstant(raw) {
+    const m = String(raw || "").trim().match(BOOKING_INSTANT);
+    if (!m) return null;
+    return {
+      y: Number(m[1]),
+      mo: Number(m[2]),
+      d: Number(m[3]),
+      hh: m[4] != null ? Number(m[4]) : null,
+      mm: m[5] != null ? Number(m[5]) : null,
+    };
+  }
+
+  function formatBookingDate(p) {
+    const dt = new Date(Date.UTC(p.y, p.mo - 1, p.d));
+    return dt.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  }
+
+  function formatBookingClock(p) {
+    if (p.hh == null || p.mm == null) return "";
+    const ampm = p.hh >= 12 ? "pm" : "am";
+    const h12 = p.hh % 12 || 12;
+    return `${h12}:${String(p.mm).padStart(2, "0")}${ampm}`;
+  }
+
+  /** Human date/time for booking fields: "18 Dec 2:00pm" or "18 Dec". */
+  function formatBookingWhen(raw) {
+    const text = String(raw || "").trim();
+    const p = parseBookingInstant(text);
+    if (!p) return text;
+    const clock = formatBookingClock(p);
+    const date = formatBookingDate(p);
+    return clock ? `${date} ${clock}` : date;
+  }
+
+  /** Morning check-out: clock when present, otherwise a short date. */
   function formatCheckoutTime(checkOut) {
-    const raw = String(checkOut || "").trim();
-    if (!raw) return "";
-    if (/T/.test(raw)) {
-      const d = new Date(raw);
-      if (!Number.isNaN(d.getTime())) {
-        return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-      }
-    }
-    return raw;
+    const text = String(checkOut || "").trim();
+    const p = parseBookingInstant(text);
+    if (!p) return text;
+    return formatBookingClock(p) || formatBookingDate(p);
   }
 
   /** Pull "10:00" / "08:00–10:00" from logistics.opening_hours text. */
@@ -369,9 +406,9 @@
       const nLabel = nightsLabel(booking.nights || stop.nights);
       if (nLabel) bits.push(nLabel);
       if (booking.check_in && booking.check_out) {
-        bits.push(`${booking.check_in} → ${booking.check_out}`);
+        bits.push(`${formatBookingWhen(booking.check_in)} → ${formatBookingWhen(booking.check_out)}`);
       } else if (booking.check_in) {
-        bits.push(`from ${booking.check_in}`);
+        bits.push(`from ${formatBookingWhen(booking.check_in)}`);
       }
       return `<div class="stop-booking" aria-label="Booking">
         <p class="stop-booking-name">${escapeHtml(name)}</p>
