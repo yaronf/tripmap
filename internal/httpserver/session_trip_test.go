@@ -222,7 +222,7 @@ func TestSessionTripViewerComesFromImageNotS3(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "stale s3 worker") {
 		t.Fatal("served S3 sw.js instead of the generated worker")
 	}
-	if !strings.Contains(rec.Body.String(), "tripmap-embed-trip-v44") {
+	if !strings.Contains(rec.Body.String(), "tripmap-embed-trip-v45") {
 		t.Fatalf("generated worker missing: %s", rec.Body.String()[:min(200, rec.Body.Len())])
 	}
 }

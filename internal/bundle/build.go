@@ -440,8 +440,32 @@ func ServiceWorkerJS(tj TripJSON) ([]byte, error) {
 const CACHE = %q;
 const ASSETS = %s;
 
+function isHtmlAsset(url) {
+  const path = new URL(url, self.location.href).pathname;
+  return path.endsWith("/") || path.endsWith(".html");
+}
+
+function usableResponse(res, url) {
+  if (!res || !res.ok || res.redirected) return false;
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  // Login redirects become 200 HTML. Never treat that as an icon, photo, or trip file.
+  if (ct.includes("text/html") && !isHtmlAsset(url || res.url)) return false;
+  return true;
+}
+
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await Promise.all(ASSETS.map(async (asset) => {
+    const res = await fetch(asset, { credentials: "same-origin", redirect: "error", cache: "no-cache" });
+    if (!usableResponse(res, asset)) {
+      throw new Error("precache failed: " + asset);
+    }
+    await cache.put(asset, res);
+  }));
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -466,7 +490,7 @@ self.addEventListener("fetch", (e) => {
       /\.(jpe?g|png|gif|webp|svg)(\?|$)/i.test(url.pathname);
     e.respondWith(
       (isImage ? caches.match(e.request) : Promise.resolve(undefined)).then((cached) => {
-        if (cached) return cached;
+        if (usableResponse(cached, e.request.url)) return cached;
         return fetch(e.request).then((res) => {
           if (isImage && res && (res.ok || res.type === "opaque")) {
             const copy = res.clone();
@@ -478,11 +502,14 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  // Network-first for trip data and viewer shell so deploys / itinerary
-  // edits aren't stuck behind an old SW cache after a normal refresh.
+  // Network-first for trip data, icons, photos, and viewer shell so deploys /
+  // itinerary edits aren't stuck behind an old SW cache after a normal refresh.
   const live =
     url.pathname.endsWith("/trip.json") ||
     url.pathname.includes("/geo/") ||
+    url.pathname.includes("/icons/") ||
+    url.pathname.includes("/images/") ||
+    url.pathname.endsWith("/maps-pin.png") ||
     url.pathname.endsWith("/api/notes") ||
     url.pathname.includes("/api/notes/") ||
     url.pathname.endsWith("/app.js") ||
@@ -498,27 +525,32 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          if (res && res.ok && e.request.method === "GET") {
+          if (usableResponse(res, e.request.url) && e.request.method === "GET") {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(e.request))
+        .catch(() => caches.match(e.request).then((cached) =>
+          usableResponse(cached, e.request.url) ? cached : Promise.reject()
+        ))
     );
     return;
   }
   e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
-      if (res && res.ok && e.request.method === "GET") {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-      }
-      return res;
-    }))
+    caches.match(e.request).then((cached) => {
+      if (usableResponse(cached, e.request.url)) return cached;
+      return fetch(e.request).then((res) => {
+        if (usableResponse(res, e.request.url) && e.request.method === "GET") {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        }
+        return res;
+      });
+    })
   );
 });
-`, "tripmap-"+tj.ID+"-v44", string(list))
+`, "tripmap-"+tj.ID+"-v45", string(list))
 	return []byte(sw), nil
 }
 

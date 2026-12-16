@@ -111,7 +111,7 @@ func TestServiceWorkerJSSkipsMutations(t *testing.T) {
 
 func assertServiceWorkerSkipsMutations(t *testing.T, sw, id string) {
 	t.Helper()
-	if !strings.Contains(sw, `tripmap-`+id+`-v44`) {
+	if !strings.Contains(sw, `tripmap-`+id+`-v45`) {
 		t.Fatalf("cache version missing in %s", sw[:min(200, len(sw))])
 	}
 	if !strings.Contains(sw, `e.request.method !== "GET"`) {
@@ -119,6 +119,12 @@ func assertServiceWorkerSkipsMutations(t *testing.T, sw, id string) {
 	}
 	if strings.Contains(sw, `/api/chat`) {
 		t.Fatal("service worker must not intercept /api/chat")
+	}
+	if !strings.Contains(sw, `redirect: "error"`) {
+		t.Fatal("precache must fail on login redirects instead of caching HTML as icons")
+	}
+	if !strings.Contains(sw, `url.pathname.includes("/icons/")`) {
+		t.Fatal("stop icons must be network-first")
 	}
 }
 
