@@ -88,6 +88,38 @@ func TestBuildTripBundleStraight(t *testing.T) {
 	if !strings.Contains(string(ib), "app.js") {
 		t.Fatalf("index.html missing viewer assets")
 	}
+
+	sw, err := os.ReadFile(filepath.Join(out, "sw.js"))
+	if err != nil {
+		t.Fatalf("sw.js: %v", err)
+	}
+	assertServiceWorkerSkipsMutations(t, string(sw), "test")
+}
+
+func TestServiceWorkerJSSkipsMutations(t *testing.T) {
+	sw, err := ServiceWorkerJS(TripJSON{
+		ID: "nz-4weeks",
+		Days: []DayJSON{{
+			Day: 1, Geo: "geo/day-01.json",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertServiceWorkerSkipsMutations(t, string(sw), "nz-4weeks")
+}
+
+func assertServiceWorkerSkipsMutations(t *testing.T, sw, id string) {
+	t.Helper()
+	if !strings.Contains(sw, `tripmap-`+id+`-v44`) {
+		t.Fatalf("cache version missing in %s", sw[:min(200, len(sw))])
+	}
+	if !strings.Contains(sw, `e.request.method !== "GET"`) {
+		t.Fatal("service worker must leave POST/PUT to the browser")
+	}
+	if strings.Contains(sw, `/api/chat`) {
+		t.Fatal("service worker must not intercept /api/chat")
+	}
 }
 
 func TestBuildBookingSearchForUnbookedStay(t *testing.T) {

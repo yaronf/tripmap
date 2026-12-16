@@ -243,13 +243,12 @@
               current_day: day,
             },
           };
+          const headers = new Headers(init?.headers || {});
+          headers.set("Content-Type", "application/json");
           return fetch(url, {
             ...init,
             credentials: "include",
-            headers: {
-              ...(init.headers || {}),
-              "Content-Type": "application/json",
-            },
+            headers,
             body: JSON.stringify(body),
           });
         },

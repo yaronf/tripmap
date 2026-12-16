@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"log"
 	"net/http"
 	"strings"
 )
@@ -13,6 +14,7 @@ type chatHTTP interface {
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request, id string) {
 	sess, ok := s.sessionFromRequest(r)
 	if !ok {
+		log.Printf("chat: sign in required trip=%s ua=%q", id, r.UserAgent())
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}

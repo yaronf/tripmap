@@ -36,6 +36,9 @@ func TestViewerShellServesJSNotTripJSON(t *testing.T) {
 	if _, _, ok := ViewerShell("trip.json"); ok {
 		t.Fatal("trip.json must not come from the viewer embed")
 	}
+	if _, _, ok := ViewerShell("sw.js"); ok {
+		t.Fatal("sw.js must not come from the viewer embed")
+	}
 	if _, _, ok := ViewerShell("geo/day-01.json"); ok {
 		t.Fatal("geo files must not come from the viewer embed")
 	}

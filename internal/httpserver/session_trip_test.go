@@ -98,6 +98,19 @@ func TestSessionTripManifestPublicWithoutCookie(t *testing.T) {
 		t.Fatalf("body=%s", rec.Body.String())
 	}
 
+	req = httptest.NewRequest(http.MethodGet, "/me/trips/manifest-trip/sw.js", nil)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sw.js code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("sw.js cache-control=%s", rec.Header().Get("Cache-Control"))
+	}
+	if !strings.Contains(rec.Body.String(), `e.request.method !== "GET"`) {
+		t.Fatalf("sw.js missing mutation skip: %s", rec.Body.String()[:min(240, rec.Body.Len())])
+	}
+
 	// Still require login for the trip shell itself.
 	req = httptest.NewRequest(http.MethodGet, "/me/trips/manifest-trip/", nil)
 	rec = httptest.NewRecorder()
@@ -196,5 +209,20 @@ func TestSessionTripViewerComesFromImageNotS3(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "SINGLE_LOCATION_ZOOM") {
 		t.Fatalf("missing embedded viewer: %s", rec.Body.String()[:min(200, rec.Body.Len())])
+	}
+
+	mem.PutBundleFile("embed-trip", "sw.js", []byte("/* stale s3 worker */"))
+	req = httptest.NewRequest(http.MethodGet, "/me/trips/embed-trip/sw.js", nil)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("sw.js code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "stale s3 worker") {
+		t.Fatal("served S3 sw.js instead of the generated worker")
+	}
+	if !strings.Contains(rec.Body.String(), "tripmap-embed-trip-v44") {
+		t.Fatalf("generated worker missing: %s", rec.Body.String()[:min(200, rec.Body.Len())])
 	}
 }

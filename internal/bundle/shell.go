@@ -9,7 +9,7 @@ import (
 )
 
 // ViewerShell returns an embedded viewer file (app.js, CSS, icons, …).
-// Trip data (trip.json, geo/, images/, sw.js) is not served from embed.
+// Trip data (trip.json, geo/, images/, sw.js, manifest) is not served from embed.
 func ViewerShell(rel string) ([]byte, string, bool) {
 	rel = strings.TrimPrefix(path.Clean("/"+strings.TrimSpace(rel)), "/")
 	if rel == "." || rel == "" {

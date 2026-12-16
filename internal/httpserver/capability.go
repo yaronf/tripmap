@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,11 +39,13 @@ func (s *Server) handleSessionTrip(w http.ResponseWriter, r *http.Request) {
 	sess, authed := s.sessionFromRequest(r)
 	if !authed {
 		if strings.HasPrefix(rel, "api/") {
+			log.Printf("session trip: sign in required method=%s path=%s ua=%q", r.Method, r.URL.Path, r.UserAgent())
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 			return
 		}
 		// Chrome fetches link[rel=manifest] (and often the icon) without cookies.
 		// Redirecting those to the HTML login page yields "Manifest: Syntax error".
+		// Service worker updates can also omit cookies; login HTML is not a worker.
 		if publicBundleRel(rel) {
 			ok, err := s.store.Exists(r.Context(), id)
 			if err != nil || !ok {
@@ -72,9 +75,11 @@ func (s *Server) handleSessionTrip(w http.ResponseWriter, r *http.Request) {
 
 // publicBundleRel is true for install-surface assets that must be readable
 // without a session cookie. Keep this list minimal (no trip.json / geo / photos).
+// sw.js is public so Android can replace a stale worker even if the update
+// request arrives without a session cookie.
 func publicBundleRel(rel string) bool {
 	switch strings.TrimSpace(rel) {
-	case "manifest.webmanifest", "icon.png", "icon.svg":
+	case "manifest.webmanifest", "icon.png", "icon.svg", "sw.js":
 		return true
 	default:
 		return false
@@ -109,7 +114,11 @@ func (s *Server) serveTripBundle(w http.ResponseWriter, r *http.Request, id, rel
 		}
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=60")
+	if rel == "sw.js" {
+		w.Header().Set("Cache-Control", "private, no-cache")
+	} else {
+		w.Header().Set("Cache-Control", "private, max-age=60")
+	}
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
@@ -119,6 +128,24 @@ func (s *Server) serveTripBundle(w http.ResponseWriter, r *http.Request, id, rel
 // viewerFromImage serves the PWA shell from the running binary so S3 copies of
 // app.js cannot drift from a later itinerary regen.
 func (s *Server) viewerFromImage(ctx context.Context, id, rel string) ([]byte, string, bool, error) {
+	if rel == "sw.js" {
+		tjRaw, _, err := s.store.GetBundleObject(ctx, id, "trip.json")
+		if err != nil {
+			return nil, "", false, err
+		}
+		var tj bundle.TripJSON
+		if err := json.Unmarshal(tjRaw, &tj); err != nil {
+			return nil, "", false, err
+		}
+		if tj.ID == "" {
+			tj.ID = id
+		}
+		sw, err := bundle.ServiceWorkerJS(tj)
+		if err != nil {
+			return nil, "", false, err
+		}
+		return sw, "text/javascript; charset=utf-8", true, nil
+	}
 	raw, ct, ok := bundle.ViewerShell(rel)
 	if !ok {
 		return nil, "", false, nil
