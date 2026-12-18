@@ -8,6 +8,10 @@ info:
     put enrichment in places.id.info, not notes (usage rule, not enforced).
     Use update_day to change a day's title/notes/hike/ferry when the user asks.
     Human viewers sign in with Hellō, then use /me/trips/{id}/ (no capability tokens).
+    Viewer pin order is not yet trip sequence: see getSchema pin_order and
+    pin_order_workaround. Until that is fixed, put sequenced visits on route
+    in travel order with a visible type; do not hide the visit as via and put
+    it only in stops.
 servers:
   - url: "{{BASE_URL}}"
 paths:
@@ -153,6 +157,9 @@ paths:
         Pass scope=day to get days day-1..day+1 plus only places referenced by
         those days. Pass scope=full (or omit scope on HTTP GET) for the entire
         itinerary.
+        Viewer pin order is not yet trip sequence; read getSchema pin_order
+        and pin_order_workaround before telling the user the list is already
+        in driving order.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -556,12 +563,18 @@ components:
           type: boolean
         route:
           type: array
-          description: Full replacement of that day's route (ordered place refs)
+          description: >
+            Full replacement of that day's route (ordered place refs).
+            Workaround for viewer pin order: sequenced visits belong here,
+            in travel order, with a visible type. via is a hidden road waypoint.
           items:
             $ref: "#/components/schemas/StopRef"
         stops:
           type: array
-          description: Full replacement of that day's stops list
+          description: >
+            Full replacement of that day's stops list. The viewer currently
+            appends these pins after visible route pins and before the evening
+            lodging. Do not put a sequenced visit only here beside a via.
           items:
             $ref: "#/components/schemas/StopRef"
     UpsertStop:
@@ -729,7 +742,9 @@ components:
             Day-local role for this stop on the route (overrides places.*.type).
             Travel day: first and last lodging = overnight (never via; never
             depart — the viewer shows Depart on the morning start). Mid road
-            waypoints = via. Sights = attraction, viewpoint, trailhead, etc.
+            waypoints with no pin = via. Sights = attraction, viewpoint,
+            trailhead, restaurant, etc. A sequenced visit needs a visible type
+            on route; via plus the same visit only in stops shows the pin late.
         notes:
           type: string
         maps_url:

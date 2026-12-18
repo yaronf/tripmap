@@ -45,10 +45,10 @@ type DayPatch struct {
 	// Notes Day narrative; set when the overnight or story changes
 	Notes *string `json:"notes,omitempty"`
 
-	// Route Full replacement of that day's route (ordered place refs)
+	// Route Full replacement of that day's route (ordered place refs). Workaround for viewer pin order: sequenced visits belong here, in travel order, with a visible type. via is a hidden road waypoint.
 	Route *[]StopRef `json:"route,omitempty"`
 
-	// Stops Full replacement of that day's stops list
+	// Stops Full replacement of that day's stops list. The viewer currently appends these pins after visible route pins and before the evening lodging. Do not put a sequenced visit only here beside a via.
 	Stops *[]StopRef `json:"stops,omitempty"`
 	Title *string    `json:"title,omitempty"`
 }
@@ -236,7 +236,7 @@ type StopRef struct {
 	// Place Kebab-case place id from places
 	Place string `json:"place"`
 
-	// Type Day-local role for this stop on the route (overrides places.*.type). Travel day: first and last lodging = overnight (never via; never depart — the viewer shows Depart on the morning start). Mid road waypoints = via. Sights = attraction, viewpoint, trailhead, etc.
+	// Type Day-local role for this stop on the route (overrides places.*.type). Travel day: first and last lodging = overnight (never via; never depart — the viewer shows Depart on the morning start). Mid road waypoints with no pin = via. Sights = attraction, viewpoint, trailhead, restaurant, etc. A sequenced visit needs a visible type on route; via plus the same visit only in stops shows the pin late.
 	Type *string `json:"type,omitempty"`
 }
 

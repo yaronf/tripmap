@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -23,5 +24,16 @@ func TestAgentSchemaDocumentIncludesPlaceInfo(t *testing.T) {
 	props, _ := placeInfo["properties"].(map[string]any)
 	if props["logistics"] == nil {
 		t.Fatalf("PlaceInfo missing logistics: %#v", props)
+	}
+	pinOrder, _ := doc["pin_order"].(string)
+	workaround, _ := doc["pin_order_workaround"].(string)
+	if pinOrder == "" || workaround == "" {
+		t.Fatalf("schema missing pin order guidance: %#v", doc)
+	}
+	if !strings.Contains(pinOrder, "skipping type via") || !strings.Contains(pinOrder, "appends every stops pin") {
+		t.Fatalf("pin_order = %q", pinOrder)
+	}
+	if !strings.Contains(workaround, "on route, in that order") || !strings.Contains(workaround, "only in stops") {
+		t.Fatalf("pin_order_workaround = %q", workaround)
 	}
 }

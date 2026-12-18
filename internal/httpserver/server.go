@@ -86,7 +86,9 @@ func (s *Server) routes() {
 		Instructions: "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
 			"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
 			"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
-			"Human viewers sign in with Google (Descope), then use /me/trips/{id}/.",
+			"Human viewers sign in with Google (Descope), then use /me/trips/{id}/. " +
+			"Read getSchema pin_order and pin_order_workaround: the viewer pin list does not yet follow trip sequence. " +
+			"Until that is fixed, put sequenced visits on route in travel order with a visible type; do not hide the visit as via and put it only in stops.",
 		// Concrete servers URL (placeholder {{BASE_URL}} is not valid YAML for the parser).
 		OpenAPIYAML:        []byte(OpenAPIDocument("https://tripmap.local")),
 		Upstream:           specMux,
