@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -77,8 +78,9 @@ func (s *Server) routes() {
 	// Spec-driven routes (same mux for REST under bearer and MCP upstream without bearer).
 	specMux := http.NewServeMux()
 	api.HandlerFromMux(s, specMux)
-	s.mux.Handle("GET /health", http.HandlerFunc(specMux.ServeHTTP))
-	s.mux.Handle("/api/agent/", bearerAuth(s.cfg.AgentBearerToken, http.HandlerFunc(specMux.ServeHTTP)))
+	checked := s.validateSpec(specMux)
+	s.mux.Handle("GET /health", checked)
+	s.mux.Handle("/api/agent/", bearerAuth(s.cfg.AgentBearerToken, checked))
 
 	mcpHandler, err := mcpopenapi.NewHandler(mcpopenapi.Config{
 		Name:    "tripmap",
@@ -93,7 +95,7 @@ func (s *Server) routes() {
 			"Until that is fixed, put sequenced visits on route in travel order with a visible type; do not hide the visit as via and put it only in stops.",
 		// Concrete servers URL (placeholder {{BASE_URL}} is not valid YAML for the parser).
 		OpenAPIYAML:        []byte(OpenAPIDocument("https://tripmap.local")),
-		Upstream:           specMux,
+		Upstream:           checked,
 		PathPrefix:         "/api/agent",
 		Audience:           "mcp",
 		IncludeUnannotated: mcpopenapi.Bool(true),
@@ -441,6 +443,26 @@ func parseCreateBody(body []byte) (id string, yamlBytes []byte, err error) {
 	}
 	// YAML body with optional X-Trip-Id handled by caller — require JSON for create
 	return "", nil, fmt.Errorf("POST /trips expects JSON {\"id\",\"yaml\"}")
+}
+
+func (s *Server) validateSpec(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []byte
+		if r.Body != nil {
+			var err error
+			body, err = s.readBody(r)
+			if err != nil {
+				writeErr(w, http.StatusBadRequest, err)
+				return
+			}
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if err := api.ValidateHTTPRequest(r, body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) readBody(r *http.Request) ([]byte, error) {

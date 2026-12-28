@@ -70,6 +70,9 @@ paths:
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
@@ -103,6 +106,7 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
       responses:
         "200":
           description: Summary
@@ -132,11 +136,15 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: Idempotency-Key
           in: header
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
@@ -171,6 +179,7 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: scope
           in: query
           required: false
@@ -205,15 +214,23 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: Idempotency-Key
           in: header
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
           text/plain:
+            schema:
+              type: string
+              description: Full itinerary YAML
+          application/yaml:
             schema:
               type: string
               description: Full itinerary YAML
@@ -237,6 +254,7 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
       responses:
         "200":
           description: Versions
@@ -260,6 +278,7 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: version_id
           in: path
           required: true
@@ -291,11 +310,15 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: Idempotency-Key
           in: header
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
@@ -331,11 +354,15 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: Idempotency-Key
           in: header
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
@@ -370,11 +397,15 @@ paths:
           required: true
           schema:
             type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         - name: Idempotency-Key
           in: header
           required: true
           schema:
             type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9._:-]+$"
       requestBody:
         required: true
         content:
@@ -499,14 +530,17 @@ components:
             type: string
     CreateTripRequest:
       type: object
+      additionalProperties: false
       required:
         - id
         - yaml
       properties:
         id:
           type: string
+          pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
         yaml:
           type: string
+          minLength: 1
     TripSummary:
       type: object
       properties:
@@ -529,6 +563,7 @@ components:
     TripPatch:
       type: object
       additionalProperties: false
+      minProperties: 1
       description: |
         One or more structured ops. Prefer update_day for day narrative and
         places.<id>.info for enrichment. Day calendar dates are derived from
@@ -563,6 +598,8 @@ components:
             a route — especially when the next day's start must change too —
             prefer replaceDayRoutes. Include title (and notes if the narrative
             should change) on those days.
+          propertyNames:
+            pattern: "^[1-9][0-9]*$"
           additionalProperties:
             $ref: "#/components/schemas/DayPatch"
         upsert_stop:
@@ -571,6 +608,7 @@ components:
           $ref: "#/components/schemas/RemoveStop"
         delete_day:
           type: integer
+          minimum: 1
         insert_day:
           $ref: "#/components/schemas/InsertDay"
     UpdateDay:
@@ -586,6 +624,7 @@ components:
       properties:
         day:
           type: integer
+          minimum: 1
         title:
           type: string
         notes:
@@ -614,9 +653,13 @@ components:
           description: Display name; required when creating a new place id (not under info)
         lat:
           type: number
+          minimum: -90
+          maximum: 90
           description: Required when creating a new place id
         lon:
           type: number
+          minimum: -180
+          maximum: 180
           description: Required when creating a new place id
         type:
           type: string
@@ -634,9 +677,9 @@ components:
         info:
           $ref: "#/components/schemas/PlaceInfo"
         booking:
-          nullable: true
           description: Confirmed reservation; set null to clear. The viewer hides Find lodging only when this is set.
-          allOf:
+          anyOf:
+            - type: "null"
             - $ref: "#/components/schemas/PlaceBooking"
     PlaceBooking:
       type: object
@@ -646,7 +689,7 @@ components:
       properties:
         kind:
           type: string
-          description: lodging | flight
+          enum: [lodging, flight]
         name:
           type: string
         address:
@@ -680,6 +723,11 @@ components:
           type: boolean
         ferry:
           type: boolean
+        photo:
+          type: string
+          description: HTTPS URL or path relative to the itinerary YAML
+        photo_caption:
+          type: string
         route:
           type: array
           description: >
@@ -699,6 +747,7 @@ components:
     UpsertStop:
       type: object
       additionalProperties: false
+      required: [day, list, place]
       description: >
         Add or update a stop ref by place id on route or stops. If that place
         id is not already on the list, it is appended. For overnight/endpoint
@@ -707,9 +756,10 @@ components:
       properties:
         day:
           type: integer
+          minimum: 1
         list:
           type: string
-          description: route or stops
+          enum: [route, stops]
         place:
           type: string
           description: Kebab-case place id from places (e.g. greymouth), not a display title
@@ -723,32 +773,43 @@ components:
     RemoveStop:
       type: object
       additionalProperties: false
+      required: [day]
+      anyOf:
+        - required: [place]
+        - required: [places]
       description: >
         Remove one or more place refs from route and/or stops. Use when
         replacing a day's overnight — remove the old end before upserting the new one.
       properties:
         day:
           type: integer
+          minimum: 1
         list:
           type: string
+          enum: ["", route, stops]
           description: route, stops, or empty for both
         place:
           type: string
           description: Place id or exact title
         places:
           type: array
+          minItems: 1
           items:
             type: string
           description: Several place ids or exact titles
     InsertDay:
       type: object
       additionalProperties: false
+      required: [day]
       properties:
         after:
           type: integer
+          minimum: 0
+          description: Insert after this day number. 0 inserts at the start.
         day:
           type: object
           additionalProperties: false
+          required: [title]
           properties:
             title:
               type: string
@@ -759,6 +820,10 @@ components:
               type: boolean
             ferry:
               type: boolean
+            photo:
+              type: string
+            photo_caption:
+              type: string
             route:
               type: array
               items:
@@ -869,6 +934,10 @@ components:
         maps_url:
           type: string
           description: Optional per-stop Google Maps URL override for the viewer pin
+        photo:
+          type: string
+        photo_caption:
+          type: string
       required:
         - place
     MutateResult:
@@ -907,11 +976,13 @@ components:
                 type: boolean
     RestoreRequest:
       type: object
+      additionalProperties: false
       required:
         - version_id
       properties:
         version_id:
           type: string
+          minLength: 1
     ReplaceDayRoutesRequest:
       type: object
       additionalProperties: false
@@ -933,6 +1004,8 @@ components:
             Typically update day N and day N+1 together. On each route, mark
             start/end lodging as overnight so the viewer can label Depart.
           minProperties: 1
+          propertyNames:
+            pattern: "^[1-9][0-9]*$"
           additionalProperties:
             type: object
             additionalProperties: false
@@ -942,6 +1015,14 @@ components:
               title:
                 type: string
               notes:
+                type: string
+              hike:
+                type: boolean
+              ferry:
+                type: boolean
+              photo:
+                type: string
+              photo_caption:
                 type: string
               route:
                 type: array

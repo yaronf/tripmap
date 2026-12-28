@@ -286,6 +286,28 @@ func TestCreatePutGetIdempotentPatch(t *testing.T) {
 		t.Fatalf("after patch yaml=%s", rec.Body.String())
 	}
 
+	req = authReq(http.MethodPatch, "/api/agent/trips/smoke-trip", "secret", strings.NewReader(`{"days":{"1":{"title":"Nope","surprise":true}}}`))
+	req.Header.Set("Idempotency-Key", "patch-bad")
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "getSchema schemas.DayPatch") {
+		t.Fatalf("unknown day field: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	req = authReq(http.MethodGet, "/api/agent/trips/smoke-trip/yaml", "secret", nil)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), "Renamed") || strings.Contains(rec.Body.String(), "Nope") {
+		t.Fatalf("rejected patch changed yaml=%s", rec.Body.String())
+	}
+
+	req = authReq(http.MethodGet, "/api/agent/trips/smoke-trip/yaml?scope=nearby", "secret", nil)
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "scope") {
+		t.Fatalf("bad scope: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
 	// versions
 	req = authReq(http.MethodGet, "/api/agent/trips/smoke-trip/versions", "secret", nil)
 	rec = httptest.NewRecorder()
@@ -382,4 +404,3 @@ days:
 		t.Fatalf("expected swapped titles in %s", got)
 	}
 }
-

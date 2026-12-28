@@ -6,6 +6,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -25,6 +26,45 @@ func (e LodgingSearchProvider) Valid() bool {
 	case BookingCom:
 		return true
 	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceBookingKind.
+const (
+	Flight  PlaceBookingKind = "flight"
+	Lodging PlaceBookingKind = "lodging"
+)
+
+// Valid indicates whether the value is a known member of the PlaceBookingKind enum.
+func (e PlaceBookingKind) Valid() bool {
+	switch e {
+	case Flight:
+		return true
+	case Lodging:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoveStopList.
+const (
+	RemoveStopListEmpty RemoveStopList = ""
+	RemoveStopListRoute RemoveStopList = "route"
+	RemoveStopListStops RemoveStopList = "stops"
+)
+
+// Valid indicates whether the value is a known member of the RemoveStopList enum.
+func (e RemoveStopList) Valid() bool {
+	switch e {
+	case RemoveStopListEmpty:
+		return true
+	case RemoveStopListRoute:
+		return true
+	case RemoveStopListStops:
 		return true
 	default:
 		return false
@@ -127,6 +167,24 @@ func (e TripSettingsUpdateUnits) Valid() bool {
 	}
 }
 
+// Defines values for UpsertStopList.
+const (
+	UpsertStopListRoute UpsertStopList = "route"
+	UpsertStopListStops UpsertStopList = "stops"
+)
+
+// Valid indicates whether the value is a known member of the UpsertStopList enum.
+func (e UpsertStopList) Valid() bool {
+	switch e {
+	case UpsertStopListRoute:
+		return true
+	case UpsertStopListStops:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetTripYAMLParamsScope.
 const (
 	Day  GetTripYAMLParamsScope = "day"
@@ -159,6 +217,10 @@ type DayPatch struct {
 	// Notes Day narrative; set when the overnight or story changes
 	Notes *string `json:"notes,omitempty"`
 
+	// Photo HTTPS URL or path relative to the itinerary YAML
+	Photo        *string `json:"photo,omitempty"`
+	PhotoCaption *string `json:"photo_caption,omitempty"`
+
 	// Route Full replacement of that day's route (ordered place refs). Workaround for viewer pin order: sequenced visits belong here, in travel order, with a visible type. via is a hidden road waypoint.
 	Route *[]StopRef `json:"route,omitempty"`
 
@@ -174,17 +236,20 @@ type Health struct {
 
 // InsertDay defines model for InsertDay.
 type InsertDay struct {
+	// After Insert after this day number. 0 inserts at the start.
 	After *int `json:"after,omitempty"`
-	Day   *struct {
+	Day   struct {
 		Ferry *bool `json:"ferry,omitempty"`
 		Hike  *bool `json:"hike,omitempty"`
 
 		// Notes Human-authored; agents should not set unless asked
-		Notes *string    `json:"notes,omitempty"`
-		Route *[]StopRef `json:"route,omitempty"`
-		Stops *[]StopRef `json:"stops,omitempty"`
-		Title *string    `json:"title,omitempty"`
-	} `json:"day,omitempty"`
+		Notes        *string    `json:"notes,omitempty"`
+		Photo        *string    `json:"photo,omitempty"`
+		PhotoCaption *string    `json:"photo_caption,omitempty"`
+		Route        *[]StopRef `json:"route,omitempty"`
+		Stops        *[]StopRef `json:"stops,omitempty"`
+		Title        string     `json:"title"`
+	} `json:"day"`
 }
 
 // LodgingSearch Find lodging links for unbooked evening stays. Omitted from getTrip when the links are off. provider booking.com turns them on; none turns them off. adults defaults to 2 and rooms to 1.
@@ -229,16 +294,17 @@ type PlaceBooking struct {
 	CheckIn *string `json:"check_in,omitempty"`
 
 	// CheckOut YYYY-MM-DD or RFC3339
-	CheckOut *string `json:"check_out,omitempty"`
-
-	// Kind lodging | flight
-	Kind     string  `json:"kind"`
-	Name     *string `json:"name,omitempty"`
-	Nights   *int    `json:"nights,omitempty"`
-	Source   *string `json:"source,omitempty"`
-	SyncedAt *string `json:"synced_at,omitempty"`
-	Uid      *string `json:"uid,omitempty"`
+	CheckOut *string          `json:"check_out,omitempty"`
+	Kind     PlaceBookingKind `json:"kind"`
+	Name     *string          `json:"name,omitempty"`
+	Nights   *int             `json:"nights,omitempty"`
+	Source   *string          `json:"source,omitempty"`
+	SyncedAt *string          `json:"synced_at,omitempty"`
+	Uid      *string          `json:"uid,omitempty"`
 }
+
+// PlaceBookingKind defines model for PlaceBooking.Kind.
+type PlaceBookingKind string
 
 // PlaceFacilities defines model for PlaceFacilities.
 type PlaceFacilities struct {
@@ -324,25 +390,39 @@ type PlaceStats struct {
 
 // RemoveStop Remove one or more place refs from route and/or stops. Use when replacing a day's overnight — remove the old end before upserting the new one.
 type RemoveStop struct {
-	Day *int `json:"day,omitempty"`
+	Day int `json:"day"`
 
 	// List route, stops, or empty for both
-	List *string `json:"list,omitempty"`
+	List *RemoveStopList `json:"list,omitempty"`
 
 	// Place Place id or exact title
 	Place *string `json:"place,omitempty"`
 
 	// Places Several place ids or exact titles
 	Places *[]string `json:"places,omitempty"`
+	union  json.RawMessage
 }
+
+// RemoveStopList route, stops, or empty for both
+type RemoveStopList string
+
+// RemoveStop0 defines model for RemoveStop.0.
+type RemoveStop0 = interface{}
+
+// RemoveStop1 defines model for RemoveStop.1.
+type RemoveStop1 = interface{}
 
 // ReplaceDayRoutesRequest defines model for ReplaceDayRoutesRequest.
 type ReplaceDayRoutesRequest struct {
 	// Days Day-number string keys (e.g. "7"). Each entry replaces that day's full route. Include title when the overnight/endpoint changes. Typically update day N and day N+1 together. On each route, mark start/end lodging as overnight so the viewer can label Depart.
 	Days map[string]struct {
-		Notes *string   `json:"notes,omitempty"`
-		Route []StopRef `json:"route"`
-		Title *string   `json:"title,omitempty"`
+		Ferry        *bool     `json:"ferry,omitempty"`
+		Hike         *bool     `json:"hike,omitempty"`
+		Notes        *string   `json:"notes,omitempty"`
+		Photo        *string   `json:"photo,omitempty"`
+		PhotoCaption *string   `json:"photo_caption,omitempty"`
+		Route        []StopRef `json:"route"`
+		Title        *string   `json:"title,omitempty"`
 	} `json:"days"`
 
 	// Places Optional place catalog upserts (kebab-case ids). New places need top-level title, lat, lon, and type — not under info.
@@ -369,8 +449,10 @@ type SchemaInfo struct {
 // StopRef defines model for StopRef.
 type StopRef struct {
 	// MapsUrl Optional per-stop Google Maps URL override for the viewer pin
-	MapsUrl *string `json:"maps_url,omitempty"`
-	Notes   *string `json:"notes,omitempty"`
+	MapsUrl      *string `json:"maps_url,omitempty"`
+	Notes        *string `json:"notes,omitempty"`
+	Photo        *string `json:"photo,omitempty"`
+	PhotoCaption *string `json:"photo_caption,omitempty"`
 
 	// Place Kebab-case place id from places
 	Place string `json:"place"`
@@ -486,19 +568,20 @@ type UpdateDay struct {
 
 // UpsertStop Add or update a stop ref by place id on route or stops. If that place id is not already on the list, it is appended. For overnight/endpoint or full route replacement, use replaceDayRoutes instead. place must be a kebab-case id that exists in places (not a display title).
 type UpsertStop struct {
-	Day *int `json:"day,omitempty"`
-
-	// List route or stops
-	List *string `json:"list,omitempty"`
+	Day  int            `json:"day"`
+	List UpsertStopList `json:"list"`
 
 	// MapsUrl Optional Google Maps URL override on this stop ref
 	MapsUrl *string `json:"maps_url,omitempty"`
 	Notes   *string `json:"notes,omitempty"`
 
 	// Place Kebab-case place id from places (e.g. greymouth), not a display title
-	Place *string `json:"place,omitempty"`
+	Place string  `json:"place"`
 	Type  *string `json:"type,omitempty"`
 }
+
+// UpsertStopList defines model for UpsertStop.List.
+type UpsertStopList string
 
 // VersionList defines model for VersionList.
 type VersionList struct {
@@ -573,6 +656,142 @@ type UpdateTripSettingsJSONRequestBody = TripSettingsUpdate
 
 // PutTripYAMLTextRequestBody defines body for PutTripYAML for text/plain ContentType.
 type PutTripYAMLTextRequestBody = PutTripYAMLTextBody
+
+// AsRemoveStop0 returns the union data inside the RemoveStop as a RemoveStop0
+func (t RemoveStop) AsRemoveStop0() (RemoveStop0, error) {
+	var body RemoveStop0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRemoveStop0 overwrites any union data inside the RemoveStop as the provided RemoveStop0
+func (t *RemoveStop) FromRemoveStop0(v RemoveStop0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRemoveStop0 performs a merge with any union data inside the RemoveStop, using the provided RemoveStop0
+func (t *RemoveStop) MergeRemoveStop0(v RemoveStop0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRemoveStop1 returns the union data inside the RemoveStop as a RemoveStop1
+func (t RemoveStop) AsRemoveStop1() (RemoveStop1, error) {
+	var body RemoveStop1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRemoveStop1 overwrites any union data inside the RemoveStop as the provided RemoveStop1
+func (t *RemoveStop) FromRemoveStop1(v RemoveStop1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRemoveStop1 performs a merge with any union data inside the RemoveStop, using the provided RemoveStop1
+func (t *RemoveStop) MergeRemoveStop1(v RemoveStop1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RemoveStop) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	object := make(map[string]json.RawMessage)
+	if t.union != nil {
+		err = json.Unmarshal(b, &object)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	object["day"], err = json.Marshal(t.Day)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'day': %w", err)
+	}
+
+	if t.List != nil {
+		object["list"], err = json.Marshal(t.List)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'list': %w", err)
+		}
+	}
+
+	if t.Place != nil {
+		object["place"], err = json.Marshal(t.Place)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'place': %w", err)
+		}
+	}
+
+	if t.Places != nil {
+		object["places"], err = json.Marshal(t.Places)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'places': %w", err)
+		}
+	}
+	b, err = json.Marshal(object)
+	return b, err
+}
+
+func (t *RemoveStop) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	if err != nil {
+		return err
+	}
+	object := make(map[string]json.RawMessage)
+	err = json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["day"]; found {
+		err = json.Unmarshal(raw, &t.Day)
+		if err != nil {
+			return fmt.Errorf("error reading 'day': %w", err)
+		}
+	}
+
+	if raw, found := object["list"]; found {
+		err = json.Unmarshal(raw, &t.List)
+		if err != nil {
+			return fmt.Errorf("error reading 'list': %w", err)
+		}
+	}
+
+	if raw, found := object["place"]; found {
+		err = json.Unmarshal(raw, &t.Place)
+		if err != nil {
+			return fmt.Errorf("error reading 'place': %w", err)
+		}
+	}
+
+	if raw, found := object["places"]; found {
+		err = json.Unmarshal(raw, &t.Places)
+		if err != nil {
+			return fmt.Errorf("error reading 'places': %w", err)
+		}
+	}
+
+	return err
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {

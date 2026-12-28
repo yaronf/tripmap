@@ -15,6 +15,7 @@ require (
 	github.com/flopp/go-staticmaps v0.0.0-20261012204737-8cdef9842aeb
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/golang/geo v0.0.0-20261223120245-6669d6810fe2
+	github.com/google/jsonschema-go v0.4.3
 	github.com/oapi-codegen/runtime v1.10.1
 	github.com/openai/openai-go/v3 v3.44.0
 	github.com/yaronf/mcpopenapi v0.3.0
@@ -57,7 +58,6 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
-	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/goph/emperror v0.17.2 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect

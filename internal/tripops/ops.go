@@ -254,6 +254,9 @@ func ListVersionEntries(ctx context.Context, st store.Store, tripID string, limi
 
 // ApplyPatchJSON unmarshals a TripPatch and applies it.
 func (s *Service) ApplyPatchJSON(ctx context.Context, tripID string, patchJSON []byte) (MutateResult, error) {
+	if err := api.ValidateRequest(api.SchemaTripPatch, patchJSON); err != nil {
+		return MutateResult{}, badRequest(err)
+	}
 	var p itinerary.Patch
 	if err := json.Unmarshal(patchJSON, &p); err != nil {
 		return MutateResult{}, badRequest(fmt.Errorf("invalid patch json: %w", err))
@@ -263,6 +266,9 @@ func (s *Service) ApplyPatchJSON(ctx context.Context, tripID string, patchJSON [
 
 // ApplyReplaceDayRoutesJSON parses replaceDayRoutes body and applies it.
 func (s *Service) ApplyReplaceDayRoutesJSON(ctx context.Context, tripID string, bodyJSON []byte) (MutateResult, error) {
+	if err := api.ValidateRequest(api.SchemaReplaceDayRoutesRequest, bodyJSON); err != nil {
+		return MutateResult{}, badRequest(err)
+	}
 	p, err := itinerary.ParseReplaceDayRoutes(bodyJSON)
 	if err != nil {
 		return MutateResult{}, badRequest(err)
@@ -277,6 +283,9 @@ func (s *Service) ApplyPatch(ctx context.Context, tripID string, p itinerary.Pat
 
 // UpdateSettings changes the trip's display settings and returns those in effect.
 func (s *Service) UpdateSettings(ctx context.Context, tripID string, bodyJSON []byte) (MutateResult, error) {
+	if err := api.ValidateRequest(api.SchemaTripSettingsUpdate, bodyJSON); err != nil {
+		return MutateResult{}, badRequest(err)
+	}
 	var settings itinerary.Settings
 	res, err := s.edit(ctx, tripID, func(t *itinerary.Trip) error {
 		if err := itinerary.ApplySettingsJSON(t, bodyJSON); err != nil {
