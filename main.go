@@ -37,7 +37,7 @@ func run(args []string) error {
 	simplify := fs.Float64("simplify", 0, "simplify OSRM route geometry (meters); 0 keeps full detail")
 	precision := fs.Int("precision", 0, "decimal places for coordinates (default 6, or 5 with -mymaps)")
 	mymaps := fs.Bool("mymaps", false, "optimize for Google My Maps (-simplify 100 -precision 5)")
-	units := fs.String("units", "km", "distance units for PWA bundle / PDF: km or mi")
+	units := fs.String("units", "", "distance units for PWA bundle / PDF: km or mi (default: the trip's setting)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func run(args []string) error {
 	}
 
 	switch *units {
-	case "km", "mi":
+	case "", "km", "mi":
 	default:
 		return fmt.Errorf("invalid -units %q (use km or mi)", *units)
 	}

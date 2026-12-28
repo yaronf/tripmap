@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tripmap agent API
-  version: 0.4.2
+  version: 0.5.0
   description: |
     Authenticated itinerary API (MCP tools + optional REST). Schema v2: places
     catalog plus day route/stops as place refs. Notes are human-authored —
@@ -348,8 +348,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/MutateResult"
 
+  /api/agent/trips/{id}/settings:
+    patch:
+      operationId: updateTripSettings
+      summary: Change trip display settings (clock, units, opening map view)
+      description: |
+        Changes only the settings you name; use only when the user asks.
+        Names in reset go back to the default: clock 24h; units from the
+        country in the trip name (mi for US and UK, else km); map_view the
+        area covering all stops. getTrip returns the settings in effect.
+      x-audiences: [mcp, chat]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TripSettingsUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MutateResult"
 components:
   schemas:
+    MapView:
+      type: object
+      additionalProperties: false
+      description: Where the viewer map opens before the current day loads
+      required: [lat, lon, zoom]
+      properties:
+        lat:
+          type: number
+          minimum: -85
+          maximum: 85
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        zoom:
+          type: integer
+          minimum: 1
+          maximum: 16
+          description: 1 (world) to 16 (streets)
+    TripSettings:
+      type: object
+      description: >
+        Settings in effect. Write times and distances this way in replies and
+        in any text you store. check_in/check_out stay RFC3339 and distance_km
+        stays in km.
+      properties:
+        clock:
+          type: string
+          enum: ["24h", "12h"]
+        units:
+          type: string
+          enum: [km, mi]
+        map_view:
+          $ref: "#/components/schemas/MapView"
+    TripSettingsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        clock:
+          type: string
+          enum: ["24h", "12h"]
+        units:
+          type: string
+          enum: [km, mi]
+        map_view:
+          $ref: "#/components/schemas/MapView"
+        reset:
+          type: array
+          description: Settings to return to their defaults
+          items:
+            type: string
+            enum: [clock, units, map_view]
     Health:
       type: object
       properties:
@@ -410,6 +499,8 @@ components:
           type: string
         days:
           type: integer
+        settings:
+          $ref: "#/components/schemas/TripSettings"
     TripPatch:
       type: object
       additionalProperties: false
@@ -768,6 +859,8 @@ components:
           type: boolean
         bundle_error:
           type: string
+        settings:
+          $ref: "#/components/schemas/TripSettings"
     VersionList:
       type: object
       properties:

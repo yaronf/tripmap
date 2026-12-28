@@ -47,6 +47,7 @@
     mode: "list",
     showFullTrip: false,
     map: null,
+    scale: null,
     layers: L.layerGroup(),
     lastBounds: null,
     stopMarkers: new Map(),
@@ -196,11 +197,17 @@
     return url;
   }
 
+  function useMiles() {
+    return state.trip?.units === "mi";
+  }
+
   function stopStatsLine(info) {
     const s = info?.stats;
     if (!s) return "";
     const bits = [];
-    if (s.distance_km != null) bits.push(`${s.distance_km} km`);
+    if (s.distance_km != null) {
+      bits.push(useMiles() ? `${Number((s.distance_km / 1.609344).toFixed(1))} mi` : `${s.distance_km} km`);
+    }
     if (s.duration) bits.push(s.duration);
     if (s.ascent_m != null) bits.push(`↑ ${s.ascent_m} m`);
     if (s.difficulty) bits.push(s.difficulty);
@@ -332,14 +339,19 @@
     });
   }
 
-  function formatBookingClock(p) {
-    if (p.hh == null || p.mm == null) return "";
-    const ampm = p.hh >= 12 ? "pm" : "am";
-    const h12 = p.hh % 12 || 12;
-    return `${h12}:${String(p.mm).padStart(2, "0")}${ampm}`;
+  /** Clock time in the trip's setting: 14:00 (default) or 2:00pm. */
+  function formatClock(hh, mm) {
+    const min = String(mm).padStart(2, "0");
+    if (state.trip?.clock !== "12h") return `${String(hh).padStart(2, "0")}:${min}`;
+    return `${hh % 12 || 12}:${min}${hh >= 12 ? "pm" : "am"}`;
   }
 
-  /** Human date/time for booking fields: "18 Dec 2:00pm" or "18 Dec". */
+  function formatBookingClock(p) {
+    if (p.hh == null || p.mm == null) return "";
+    return formatClock(p.hh, p.mm);
+  }
+
+  /** Human date/time for booking fields: "18 Dec 14:00" or "18 Dec". */
   function formatBookingWhen(raw) {
     const text = String(raw || "").trim();
     const p = parseBookingInstant(text);
@@ -357,14 +369,22 @@
     return formatBookingClock(p) || formatBookingDate(p);
   }
 
-  /** Pull "10:00" / "08:00–10:00" from logistics.opening_hours text. */
+  /** Pull the check-out time or range from logistics.opening_hours text. */
   function checkoutFromOpeningHours(info) {
     const oh = String(info?.logistics?.opening_hours || "").trim();
     if (!oh) return "";
     const m = oh.match(
-      /check-?\s*out\s+(?:by\s+)?(\d{1,2}:\d{2}(?:\s*[–\-]\s*\d{1,2}:\d{2})?)/i
+      /check-?\s*out\s+(?:by\s+)?(\d{1,2}):(\d{2})\s*(am|pm)?(?:\s*[–\-]\s*(\d{1,2}):(\d{2})\s*(am|pm)?)?/i
     );
-    return m ? m[1].replace(/\s+/g, " ").trim() : "";
+    if (!m) return "";
+    const clock = (h, min, half) => {
+      let hh = Number(h);
+      if (half) hh = (hh % 12) + (half.toLowerCase() === "pm" ? 12 : 0);
+      return formatClock(hh, Number(min));
+    };
+    // "8:00–10:00 am": the first time shares the second one's am/pm.
+    const from = clock(m[1], m[2], m[3] || m[6]);
+    return m[4] ? `${from}–${clock(m[4], m[5], m[6])}` : from;
   }
 
   function formatStayBlock(stop) {
@@ -469,7 +489,7 @@
 
   function formatDriveStats(d) {
     const dist = d.drive_dist ?? d.drive_km; // drive_km: older bundles
-    const unit = state.trip?.units === "mi" ? "mi" : "km";
+    const unit = useMiles() ? "mi" : "km";
     const parts = [];
     if (dist) {
       const n = Number.isInteger(dist) ? String(dist) : Number(dist).toFixed(1);
@@ -504,9 +524,14 @@
     labels.on("tileerror", onTileError);
     base.addTo(state.map);
     labels.addTo(state.map);
-    L.control.scale({ metric: true, imperial: false, maxWidth: 200 }).addTo(state.map);
     state.layers.addTo(state.map);
     showOpeningView();
+  }
+
+  function showScale() {
+    state.scale?.remove();
+    const mi = useMiles();
+    state.scale = L.control.scale({ metric: !mi, imperial: mi, maxWidth: 200 }).addTo(state.map);
   }
 
   /** Where the map opens before a day is drawn. The server stamps it on #map. */
@@ -1297,6 +1322,7 @@
     const prevDayNum = preserveDay && state.trip?.days?.[state.dayIndex]?.day;
     state.trip = trip;
     state.geoCache.clear();
+    showScale();
     await loadSharedNotes();
     el.title.textContent = state.trip.title;
     const pageTitle = /itinerary/i.test(state.trip.title)

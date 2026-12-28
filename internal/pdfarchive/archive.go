@@ -43,7 +43,7 @@ func Build(ctx context.Context, trip itinerary.Trip, notes store.NotesDoc, outPa
 		opts.Maps = StaticMapRenderer{}
 	}
 	if opts.Route.Units == "" {
-		opts.Route.Units = "km"
+		opts.Route.Units = trip.Settings().Units
 	}
 	if opts.Route.Mode == "" {
 		opts.Route.Mode = "straight"

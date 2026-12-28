@@ -82,10 +82,11 @@ func (s *Server) routes() {
 
 	mcpHandler, err := mcpopenapi.NewHandler(mcpopenapi.Config{
 		Name:    "tripmap",
-		Version: "0.4.2",
+		Version: "0.5.0",
 		Instructions: "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
 			"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
 			"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
+			"getTrip settings gives the clock (24h or 12h) and units (km or mi) for this trip: write times and distances that way in replies and in any text you store. Change them with updateTripSettings, only when the user asks. " +
 			"Human viewers sign in with Google (Descope), then use /me/trips/{id}/. " +
 			"Read getSchema pin_order and pin_order_workaround: the viewer pin list does not yet follow trip sequence. " +
 			"Until that is fixed, put sequenced visits on route in travel order with a visible type; do not hide the visit as via and put it only in stops.",
@@ -341,6 +342,26 @@ func (s *Server) ReplaceDayRoutes(w http.ResponseWriter, r *http.Request, id str
 		return
 	}
 	res, err := s.ops.ReplaceDayRoutes(r.Context(), id, body)
+	if err != nil {
+		writeErr(w, tripops.HTTPStatus(err), err)
+		return
+	}
+	s.finishIdempotent(w, r, http.StatusOK, res)
+}
+
+func (s *Server) UpdateTripSettings(w http.ResponseWriter, r *http.Request, id string, _ api.UpdateTripSettingsParams) {
+	if err := s.requireIdempotency(w, r); err != nil {
+		return
+	}
+	if !s.requireTripID(w, id) {
+		return
+	}
+	body, err := s.readBody(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	res, err := s.ops.UpdateSettings(r.Context(), id, body)
 	if err != nil {
 		writeErr(w, tripops.HTTPStatus(err), err)
 		return

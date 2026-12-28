@@ -27,6 +27,7 @@ type Ops interface {
 	ReplaceDayRoutes(ctx context.Context, tripID string, bodyJSON []byte) (MutateResult, error)
 	ListVersions(ctx context.Context, tripID string, limit int) ([]VersionEntry, error)
 	RestoreVersion(ctx context.Context, tripID, versionID string) (MutateResult, error)
+	UpdateSettings(ctx context.Context, tripID string, bodyJSON []byte) (MutateResult, error)
 	EstimateDrive(ctx context.Context, tripID string, points []DriveWaypoint) (DriveEstimate, error)
 }
 
@@ -39,17 +40,18 @@ type DayDriveStats struct {
 
 // TripSummary matches OpenAPI TripSummary (plus optional agent fields).
 type TripSummary struct {
-	ID            string          `json:"id"`
-	VersionID     string          `json:"version_id,omitempty"`
-	SchemaVersion int             `json:"schema_version"`
-	Trip          string          `json:"trip"`
-	Description   string          `json:"description,omitempty"`
-	Start         string          `json:"start,omitempty"`
-	Days          int             `json:"days"`
-	UpdatedAt     time.Time       `json:"updated_at,omitempty"`
-	DayTitles     []string        `json:"day_titles,omitempty"`
-	Units         string          `json:"units,omitempty"` // km | mi — bundle distance unit for drive_dist
-	DayStats      []DayDriveStats `json:"day_stats,omitempty"`
+	ID            string             `json:"id"`
+	VersionID     string             `json:"version_id,omitempty"`
+	SchemaVersion int                `json:"schema_version"`
+	Trip          string             `json:"trip"`
+	Description   string             `json:"description,omitempty"`
+	Start         string             `json:"start,omitempty"`
+	Days          int                `json:"days"`
+	UpdatedAt     time.Time          `json:"updated_at,omitempty"`
+	DayTitles     []string           `json:"day_titles,omitempty"`
+	Units         string             `json:"units,omitempty"` // km | mi — bundle distance unit for drive_dist
+	DayStats      []DayDriveStats    `json:"day_stats,omitempty"`
+	Settings      itinerary.Settings `json:"settings"`
 }
 
 // YAMLResult is itinerary YAML plus version id.
@@ -66,6 +68,8 @@ type MutateResult struct {
 	ViewerURL     string `json:"viewer_url,omitempty"`
 	BundleOK      bool   `json:"bundle_ok"`
 	BundleError   string `json:"bundle_error,omitempty"`
+	// Settings is returned by UpdateSettings only.
+	Settings *itinerary.Settings `json:"settings,omitempty"`
 }
 
 // VersionEntry is one YAML revision for agent tools.
@@ -85,6 +89,7 @@ const (
 	SummaryListVersions     = "List YAML versions"
 	SummaryGetVersion       = "Get YAML for a prior version"
 	SummaryRestoreVersion   = "Restore a prior YAML version"
+	SummaryUpdateSettings   = "Change trip display settings: clock (24h/12h), units (km/mi), opening map view. Only when the user asks."
 )
 
 var (
@@ -152,6 +157,7 @@ func BuildSummary(ctx context.Context, st store.Store, tripID string) (TripSumma
 		Start:         trip.Start,
 		Days:          len(trip.Days),
 		DayTitles:     titles,
+		Settings:      trip.Settings(),
 	}
 	if meta, err := st.GetMeta(ctx, tripID); err == nil {
 		sum.UpdatedAt = meta.UpdatedAt
@@ -266,6 +272,26 @@ func (s *Service) ApplyReplaceDayRoutesJSON(ctx context.Context, tripID string, 
 
 // ApplyPatch loads, patches, validates, and commits an itinerary.
 func (s *Service) ApplyPatch(ctx context.Context, tripID string, p itinerary.Patch) (MutateResult, error) {
+	return s.edit(ctx, tripID, func(t *itinerary.Trip) error { return itinerary.ApplyPatch(t, p) })
+}
+
+// UpdateSettings changes the trip's display settings and returns those in effect.
+func (s *Service) UpdateSettings(ctx context.Context, tripID string, bodyJSON []byte) (MutateResult, error) {
+	var settings itinerary.Settings
+	res, err := s.edit(ctx, tripID, func(t *itinerary.Trip) error {
+		if err := itinerary.ApplySettingsJSON(t, bodyJSON); err != nil {
+			return err
+		}
+		settings = t.Settings()
+		return nil
+	})
+	if err == nil {
+		res.Settings = &settings
+	}
+	return res, err
+}
+
+func (s *Service) edit(ctx context.Context, tripID string, change func(*itinerary.Trip) error) (MutateResult, error) {
 	obj, err := s.store.GetYAML(ctx, tripID)
 	if err != nil {
 		return MutateResult{}, notFound(err)
@@ -274,7 +300,7 @@ func (s *Service) ApplyPatch(ctx context.Context, tripID string, p itinerary.Pat
 	if err != nil {
 		return MutateResult{}, err
 	}
-	if err := itinerary.ApplyPatch(&trip, p); err != nil {
+	if err := change(&trip); err != nil {
 		return MutateResult{}, badRequest(err)
 	}
 	if err := itinerary.EnsureSchemaVersion(&trip); err != nil {

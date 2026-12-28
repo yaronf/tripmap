@@ -148,6 +148,30 @@ func (s *toolSession) buildTools() ([]tool.BaseTool, error) {
 	if err != nil {
 		return nil, err
 	}
+	type mapViewIn struct {
+		Lat  *float64 `json:"lat" jsonschema:"required"`
+		Lon  *float64 `json:"lon" jsonschema:"required"`
+		Zoom *int     `json:"zoom" jsonschema:"required,description=1 (world) to 16 (streets)"`
+	}
+	type settingsIn struct {
+		Clock   string     `json:"clock,omitempty" jsonschema:"enum=24h,enum=12h"`
+		Units   string     `json:"units,omitempty" jsonschema:"enum=km,enum=mi"`
+		MapView *mapViewIn `json:"map_view,omitempty" jsonschema:"description=Where the map opens before the current day loads"`
+		Reset   []string   `json:"reset,omitempty" jsonschema:"description=Settings to return to their defaults: clock and/or units and/or map_view"`
+	}
+	updateTripSettings, err := utils.InferTool("updateTripSettings", tripops.SummaryUpdateSettings,
+		func(ctx context.Context, in settingsIn) (MutateResult, error) {
+			body, err := json.Marshal(in)
+			if err != nil {
+				return MutateResult{}, err
+			}
+			return typedWrap(s, "updateTripSettings", string(body), true, func() (MutateResult, error) {
+				return s.ops.UpdateSettings(ctx, s.tripID, body)
+			})
+		})
+	if err != nil {
+		return nil, err
+	}
 	type driveIn struct {
 		Points []tripops.DriveWaypoint `json:"points" jsonschema:"required,description=Ordered waypoints (min 2). Prefer place ids from the trip; or lat/lon (+ optional title) for candidates not yet in the itinerary."`
 	}
@@ -163,7 +187,7 @@ func (s *toolSession) buildTools() ([]tool.BaseTool, error) {
 	}
 
 	raw := []tool.BaseTool{
-		getSchema, getTrip, getTripYAML, patchTrip, replaceDayRoutes, listVersions, getVersion, restoreVersion, estimateDrive,
+		getSchema, getTrip, getTripYAML, patchTrip, replaceDayRoutes, listVersions, getVersion, restoreVersion, updateTripSettings, estimateDrive,
 	}
 	out := make([]tool.BaseTool, 0, len(raw))
 	for _, t := range raw {

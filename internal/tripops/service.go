@@ -144,7 +144,6 @@ func (s *Service) regenBundle(ctx context.Context, id string, trip itinerary.Tri
 		Mode:           s.routeMode,
 		SimplifyMeters: 100,
 		CoordPrecision: 5,
-		Units:          "km",
 		OSRMBase:       s.osrmBase,
 	}
 	if opts.Mode == "" {

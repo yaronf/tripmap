@@ -22,6 +22,7 @@ type TripJSON struct {
 	Title       string    `json:"title"`
 	Description string    `json:"description,omitempty"`
 	Units       string    `json:"units"` // km | mi
+	Clock       string    `json:"clock,omitempty"` // 24h | 12h; older bundles omit it (24h)
 	MapView     *itinerary.MapView `json:"map_view,omitempty"`
 	Days        []DayJSON `json:"days"`
 }
@@ -92,7 +93,7 @@ func dayKind(d itinerary.Day) string {
 }
 
 func newTripJSON(t itinerary.Trip, id, units string) TripJSON {
-	return TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units, MapView: t.MapView}
+	return TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units, Clock: t.Settings().Clock, MapView: t.MapView}
 }
 
 // Build writes a PWA bundle for trip id into outDir.
@@ -112,11 +113,10 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	}
 
 	photoMap := map[string]string{}
-	units := opts.Units
-	if units == "" {
-		units = "km"
+	if opts.Units == "" {
+		opts.Units = t.Settings().Units
 	}
-	tj := newTripJSON(t, id, units)
+	tj := newTripJSON(t, id, opts.Units)
 
 	for i, d := range t.Days {
 		dj, err := buildDayBundle(ctx, t, i, d, inputDir, outDir, opts, photoMap)
@@ -555,7 +555,7 @@ self.addEventListener("fetch", (e) => {
     })
   );
 });
-`, "tripmap-"+tj.ID+"-v46", string(list))
+`, "tripmap-"+tj.ID+"-v47", string(list))
 	return []byte(sw), nil
 }
 

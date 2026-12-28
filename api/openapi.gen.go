@@ -13,6 +13,99 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for TripSettingsClock.
+const (
+	TripSettingsClockN12h TripSettingsClock = "12h"
+	TripSettingsClockN24h TripSettingsClock = "24h"
+)
+
+// Valid indicates whether the value is a known member of the TripSettingsClock enum.
+func (e TripSettingsClock) Valid() bool {
+	switch e {
+	case TripSettingsClockN12h:
+		return true
+	case TripSettingsClockN24h:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TripSettingsUnits.
+const (
+	TripSettingsUnitsKm TripSettingsUnits = "km"
+	TripSettingsUnitsMi TripSettingsUnits = "mi"
+)
+
+// Valid indicates whether the value is a known member of the TripSettingsUnits enum.
+func (e TripSettingsUnits) Valid() bool {
+	switch e {
+	case TripSettingsUnitsKm:
+		return true
+	case TripSettingsUnitsMi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TripSettingsUpdateClock.
+const (
+	TripSettingsUpdateClockN12h TripSettingsUpdateClock = "12h"
+	TripSettingsUpdateClockN24h TripSettingsUpdateClock = "24h"
+)
+
+// Valid indicates whether the value is a known member of the TripSettingsUpdateClock enum.
+func (e TripSettingsUpdateClock) Valid() bool {
+	switch e {
+	case TripSettingsUpdateClockN12h:
+		return true
+	case TripSettingsUpdateClockN24h:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TripSettingsUpdateReset.
+const (
+	TripSettingsUpdateResetClock   TripSettingsUpdateReset = "clock"
+	TripSettingsUpdateResetMapView TripSettingsUpdateReset = "map_view"
+	TripSettingsUpdateResetUnits   TripSettingsUpdateReset = "units"
+)
+
+// Valid indicates whether the value is a known member of the TripSettingsUpdateReset enum.
+func (e TripSettingsUpdateReset) Valid() bool {
+	switch e {
+	case TripSettingsUpdateResetClock:
+		return true
+	case TripSettingsUpdateResetMapView:
+		return true
+	case TripSettingsUpdateResetUnits:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TripSettingsUpdateUnits.
+const (
+	TripSettingsUpdateUnitsKm TripSettingsUpdateUnits = "km"
+	TripSettingsUpdateUnitsMi TripSettingsUpdateUnits = "mi"
+)
+
+// Valid indicates whether the value is a known member of the TripSettingsUpdateUnits enum.
+func (e TripSettingsUpdateUnits) Valid() bool {
+	switch e {
+	case TripSettingsUpdateUnitsKm:
+		return true
+	case TripSettingsUpdateUnitsMi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetTripYAMLParamsScope.
 const (
 	Day  GetTripYAMLParamsScope = "day"
@@ -73,13 +166,25 @@ type InsertDay struct {
 	} `json:"day,omitempty"`
 }
 
+// MapView Where the viewer map opens before the current day loads
+type MapView struct {
+	Lat float32 `json:"lat"`
+	Lon float32 `json:"lon"`
+
+	// Zoom 1 (world) to 16 (streets)
+	Zoom int `json:"zoom"`
+}
+
 // MutateResult defines model for MutateResult.
 type MutateResult struct {
 	BundleError   *string `json:"bundle_error,omitempty"`
 	BundleOk      *bool   `json:"bundle_ok,omitempty"`
 	Id            *string `json:"id,omitempty"`
 	SchemaVersion *int    `json:"schema_version,omitempty"`
-	VersionId     *string `json:"version_id,omitempty"`
+
+	// Settings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+	Settings  *TripSettings `json:"settings,omitempty"`
+	VersionId *string       `json:"version_id,omitempty"`
 
 	// ViewerUrl Signed-in tripmap viewer path /me/trips/{id}/ (Google sign-in required)
 	ViewerUrl *string `json:"viewer_url,omitempty"`
@@ -273,15 +378,54 @@ type TripPatch struct {
 	UpsertStop *UpsertStop `json:"upsert_stop,omitempty"`
 }
 
+// TripSettings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+type TripSettings struct {
+	Clock *TripSettingsClock `json:"clock,omitempty"`
+
+	// MapView Where the viewer map opens before the current day loads
+	MapView *MapView           `json:"map_view,omitempty"`
+	Units   *TripSettingsUnits `json:"units,omitempty"`
+}
+
+// TripSettingsClock defines model for TripSettings.Clock.
+type TripSettingsClock string
+
+// TripSettingsUnits defines model for TripSettings.Units.
+type TripSettingsUnits string
+
+// TripSettingsUpdate defines model for TripSettingsUpdate.
+type TripSettingsUpdate struct {
+	Clock *TripSettingsUpdateClock `json:"clock,omitempty"`
+
+	// MapView Where the viewer map opens before the current day loads
+	MapView *MapView `json:"map_view,omitempty"`
+
+	// Reset Settings to return to their defaults
+	Reset *[]TripSettingsUpdateReset `json:"reset,omitempty"`
+	Units *TripSettingsUpdateUnits   `json:"units,omitempty"`
+}
+
+// TripSettingsUpdateClock defines model for TripSettingsUpdate.Clock.
+type TripSettingsUpdateClock string
+
+// TripSettingsUpdateReset defines model for TripSettingsUpdate.Reset.
+type TripSettingsUpdateReset string
+
+// TripSettingsUpdateUnits defines model for TripSettingsUpdate.Units.
+type TripSettingsUpdateUnits string
+
 // TripSummary defines model for TripSummary.
 type TripSummary struct {
 	Days          *int    `json:"days,omitempty"`
 	Description   *string `json:"description,omitempty"`
 	Id            *string `json:"id,omitempty"`
 	SchemaVersion *int    `json:"schema_version,omitempty"`
-	Start         *string `json:"start,omitempty"`
-	Trip          *string `json:"trip,omitempty"`
-	VersionId     *string `json:"version_id,omitempty"`
+
+	// Settings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+	Settings  *TripSettings `json:"settings,omitempty"`
+	Start     *string       `json:"start,omitempty"`
+	Trip      *string       `json:"trip,omitempty"`
+	VersionId *string       `json:"version_id,omitempty"`
 }
 
 // UpdateDay Partial update of one existing day's narrative/flags only (title, notes,
@@ -346,6 +490,11 @@ type RestoreVersionParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// UpdateTripSettingsParams defines parameters for UpdateTripSettings.
+type UpdateTripSettingsParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // GetTripYAMLParams defines parameters for GetTripYAML.
 type GetTripYAMLParams struct {
 	// Scope day = neighborhood YAML (days N±1 + referenced places).
@@ -379,6 +528,9 @@ type ReplaceDayRoutesJSONRequestBody = ReplaceDayRoutesRequest
 // RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
 type RestoreVersionJSONRequestBody = RestoreRequest
 
+// UpdateTripSettingsJSONRequestBody defines body for UpdateTripSettings for application/json ContentType.
+type UpdateTripSettingsJSONRequestBody = TripSettingsUpdate
+
 // PutTripYAMLTextRequestBody defines body for PutTripYAML for text/plain ContentType.
 type PutTripYAMLTextRequestBody = PutTripYAMLTextBody
 
@@ -405,6 +557,9 @@ type ServerInterface interface {
 	// RestoreVersion Restore a prior YAML version
 	// (POST /api/agent/trips/{id}/restore)
 	RestoreVersion(w http.ResponseWriter, r *http.Request, id string, params RestoreVersionParams)
+	// UpdateTripSettings Change trip display settings (clock, units, opening map view)
+	// (PATCH /api/agent/trips/{id}/settings)
+	UpdateTripSettings(w http.ResponseWriter, r *http.Request, id string, params UpdateTripSettingsParams)
 	// ListVersions List YAML versions
 	// (GET /api/agent/trips/{id}/versions)
 	ListVersions(w http.ResponseWriter, r *http.Request, id string)
@@ -683,6 +838,60 @@ func (siw *ServerInterfaceWrapper) RestoreVersion(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreVersion(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTripSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTripSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateTripSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTripSettings(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1003,6 +1212,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/agent/trips/{id}", wrapper.PatchTrip)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/agent/trips/{id}/day-routes", wrapper.ReplaceDayRoutes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/agent/trips/{id}/restore", wrapper.RestoreVersion)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/agent/trips/{id}/settings", wrapper.UpdateTripSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/agent/trips/{id}/versions", wrapper.ListVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/agent/trips/{id}/versions/{version_id}", wrapper.GetVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/agent/trips/{id}/yaml", wrapper.GetTripYAML)

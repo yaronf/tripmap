@@ -10,12 +10,14 @@ import (
 	"testing"
 
 	"github.com/cloudwego/eino/components/tool"
+	"github.com/yaronf/tripmap/internal/itinerary"
 	"github.com/yaronf/tripmap/internal/tripops"
 )
 
 type mockOps struct {
 	patched             bool
 	replaceDayRoutesArg string
+	settingsArg         string
 }
 
 func (m *mockOps) Summary(context.Context, string) (TripSummary, error) {
@@ -51,6 +53,11 @@ func (m *mockOps) EstimateDrive(context.Context, string, []tripops.DriveWaypoint
 	}, nil
 }
 
+func (m *mockOps) UpdateSettings(_ context.Context, _ string, body []byte) (MutateResult, error) {
+	m.settingsArg = string(body)
+	return MutateResult{ID: "t"}, nil
+}
+
 var _ tripops.Ops = (*mockOps)(nil)
 
 type failPatchOps struct {
@@ -75,7 +82,7 @@ func TestBuildToolsIncludesChatAudienceSet(t *testing.T) {
 	want := map[string]bool{
 		"getSchema": true, "getTrip": true, "getTripYAML": true, "patchTrip": true,
 		"replaceDayRoutes": true, "listVersions": true, "getVersion": true, "restoreVersion": true,
-		"estimateDrive": true,
+		"estimateDrive": true, "updateTripSettings": true,
 	}
 	for _, tl := range tools {
 		info, err := tl.Info(t.Context())
@@ -238,5 +245,51 @@ func TestPatchToolErrorReturnedAsResult(t *testing.T) {
 	}
 	if !strings.Contains(out, `"ok":false`) || !strings.Contains(out, "cannot unmarshal") {
 		t.Fatalf("expected error payload for model, got %s", out)
+	}
+}
+
+func TestUpdateTripSettingsTool(t *testing.T) {
+	ops := &mockOps{}
+	updated := false
+	sess := &toolSession{
+		ops: ops, tripID: "t", viewerDay: 1, tripUpdated: &updated,
+		log: turnLogger{log: slog.Default(), requestID: "r", tripID: "t", sub: "s", day: 1},
+	}
+	tools, err := sess.buildTools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tl := range tools {
+		info, _ := tl.Info(t.Context())
+		if info.Name != "updateTripSettings" {
+			continue
+		}
+		params, err := info.ToJSONSchema()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := json.Marshal(params); !strings.Contains(string(b), `["24h","12h"]`) || !strings.Contains(string(b), `["km","mi"]`) {
+			t.Fatalf("schema lacks the allowed values: %s", b)
+		}
+		if _, err := tl.(tool.InvokableTool).InvokableRun(t.Context(), `{"units":"mi","reset":["clock"]}`); err != nil {
+			t.Fatal(err)
+		}
+		// Unnamed settings must not be sent, or they would be changed.
+		if ops.settingsArg != `{"units":"mi","reset":["clock"]}` || !updated {
+			t.Fatalf("arg=%s updated=%v", ops.settingsArg, updated)
+		}
+		return
+	}
+	t.Fatal("updateTripSettings missing")
+}
+
+func TestSettingsInstruction(t *testing.T) {
+	metric := settingsInstruction(itinerary.Settings{Clock: "24h", Units: "km"})
+	if !strings.Contains(metric, "14:00") || !strings.Contains(metric, " and km.") {
+		t.Fatal(metric)
+	}
+	miles := settingsInstruction(itinerary.Settings{Clock: "12h", Units: "mi"})
+	if !strings.Contains(miles, "2:00pm") || !strings.Contains(miles, "miles") {
+		t.Fatal(miles)
 	}
 }

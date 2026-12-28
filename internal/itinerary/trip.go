@@ -122,6 +122,9 @@ type Trip struct {
 	// LodgingSearch controls optional "Find lodging" links in the viewer.
 	// Set in the trip YAML (not a GUI). Omit or provider none/off to disable.
 	LodgingSearch *LodgingSearch  `yaml:"lodging_search,omitempty" json:"lodging_search,omitempty"`
+	// Clock (24h | 12h) and Units (km | mi) are display settings; see Settings.
+	Clock string `yaml:"clock,omitempty" json:"clock,omitempty"`
+	Units string `yaml:"units,omitempty" json:"units,omitempty"`
 	// MapView overrides where the viewer's map opens. Omit to use the area
 	// covering the trip's stops.
 	MapView       *MapView         `yaml:"map_view,omitempty" json:"map_view,omitempty"`

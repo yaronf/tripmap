@@ -55,7 +55,7 @@ Use exactly one of `--trip` or `--input`. With `--trip`, set `ITINERARIES_BUCKET
 | `--notes PATH`                   | Local shared-comments JSON (with `--input` + `--pdf`)                                        |
 | `--mymaps`                       | My Maps–friendly KML (simplify + flatten)                                                    |
 | `--simplify M` / `--precision N` | Geometry detail for KML                                                                      |
-| `--units km|mi`                  | Distance units in the PWA / PDF                                                              |
+| `--units km|mi`                  | Distance units in the PWA / PDF (default: the trip's setting)                               |
 
 
 `go build -o tripmap .` for a standalone binary. Live itinerary YAML lives in S3 (edit via agent API / MCP); CLI outputs go under `maps/` (gitignored). Viewer source: `internal/bundle/viewer/` (embedded in the CLI and `tripmapd`). The hosted PWA shell (`app.js`, CSS, icons) is served from that image so itinerary regen cannot replace it with a stale S3 copy.
@@ -76,6 +76,10 @@ lodging_search:
   provider: booking.com      # or none
   adults: 2
   rooms: 1
+
+# Optional display settings. Agents change them with updateTripSettings.
+# clock: 12h                 # default 24h
+# units: mi                  # default: mi if trip: names the US or UK, else km
 
 # Optional: where the map opens before the current day loads. Omit it to open on
 # the area covering all stops plus a 5% margin; set it if, say, a home airport

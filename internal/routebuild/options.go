@@ -12,7 +12,7 @@ type RouteOptions struct {
 	SimplifyMeters float64
 	CoordPrecision int
 	Flatten        bool   // flat placemarks for Google My Maps (no Folders)
-	Units          string // km (default) or mi — distance display for PWA bundles
+	Units          string // km or mi; empty uses the trip's setting
 	OSRMBase       string // optional OSRM origin; empty uses the public server
 }
 

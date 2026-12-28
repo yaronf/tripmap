@@ -59,7 +59,7 @@ func ValidateBasic(t Trip) error {
 	if len(t.Places) == 0 {
 		return fmt.Errorf("places catalog is required")
 	}
-	if err := validateMapView(t.MapView); err != nil {
+	if err := validateSettings(t); err != nil {
 		return err
 	}
 	for id, p := range t.Places {

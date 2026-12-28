@@ -218,7 +218,7 @@ func mutateArgs(traces []TurnTrace) string {
 	var mutArgs strings.Builder
 	for _, t := range traces {
 		for i, name := range t.ToolNames {
-			if name == "patchTrip" || name == "replaceDayRoutes" || name == "restoreVersion" {
+			if name == "patchTrip" || name == "replaceDayRoutes" || name == "restoreVersion" || name == "updateTripSettings" {
 				if i < len(t.ToolArgs) {
 					mutArgs.WriteString(t.ToolArgs[i])
 					mutArgs.WriteByte('\n')

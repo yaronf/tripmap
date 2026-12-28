@@ -12,6 +12,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 	"github.com/openai/openai-go/v3/responses"
+	"github.com/yaronf/tripmap/internal/itinerary"
 )
 
 const (
@@ -20,6 +21,7 @@ const (
 	mcpInstructions = "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
 		"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
 		"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
+		"Change clock, units or the opening map view with updateTripSettings, only when the user asks. " +
 		"Human viewers sign in with Google, then use /me/trips/<id>/. " +
 		"Read getSchema pin_order and pin_order_workaround: the viewer pin list does not yet follow trip sequence. " +
 		"Until that is fixed, put sequenced visits on route in travel order with a visible type; do not hide the visit as via and put it only in stops."
@@ -174,6 +176,11 @@ func (a *Agent) Run(ctx context.Context, in TurnInput, send func(Event) error, t
 			"Be concise. Prefer mutate-over-chatter when the user has already chosen.",
 		mcpInstructions, viewerChatRules, in.TripID, in.Day, in.Day,
 	)
+	if sum, err := a.ops.Summary(ctx, in.TripID); err != nil {
+		tl.with().Warn("preload_settings", "error", truncateRunes(err.Error(), 200))
+	} else {
+		instruction += "\n\n" + settingsInstruction(sum.Settings)
+	}
 	if dayYAML, err := preloadViewerDayYAML(ctx, a.ops, in.TripID, in.Day); err != nil {
 		tl.with("day", in.Day).Warn("preload_day_yaml", "error", truncateRunes(err.Error(), 200))
 	} else if dayYAML != "" {
@@ -319,6 +326,21 @@ func startSSEKeepalive(ctx context.Context, send func(Event) error, status strin
 		}
 	}()
 	return func() { close(stop) }
+}
+
+// settingsInstruction tells the model which clock and units to write in.
+func settingsInstruction(s itinerary.Settings) string {
+	clock := "the 24-hour clock (14:00)"
+	if s.Clock == itinerary.Clock12h {
+		clock = "the 12-hour clock (2:00pm)"
+	}
+	units := "km"
+	if s.Units == itinerary.UnitsMi {
+		units = "miles (convert distance_km values, including estimateDrive results)"
+	}
+	return fmt.Sprintf("This trip uses %s and %s. Write every time and distance that way, in replies and in notes, "+
+		"opening_hours or other text you store, converting from sources when needed. Do not rewrite existing text just "+
+		"to convert it. Booking check_in/check_out stay RFC3339 and distance_km stays in km.", clock, units)
 }
 
 // preloadViewerDayYAML returns a system-prompt block with day-scoped YAML for
