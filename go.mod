@@ -18,7 +18,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/oapi-codegen/runtime v1.10.1
 	github.com/openai/openai-go/v3 v3.44.0
-	github.com/yaronf/mcpopenapi v0.3.1-0.20261228185246-ddbd410014cc
+	github.com/yaronf/mcpopenapi v0.4.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
