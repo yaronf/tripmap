@@ -153,11 +153,17 @@ func (s *toolSession) buildTools() ([]tool.BaseTool, error) {
 		Lon  *float64 `json:"lon" jsonschema:"required"`
 		Zoom *int     `json:"zoom" jsonschema:"required,description=1 (world) to 16 (streets)"`
 	}
+	type lodgingIn struct {
+		Provider string `json:"provider,omitempty" jsonschema:"enum=booking.com,enum=none,description=booking.com turns Find lodging on; none turns it off"`
+		Adults   *int   `json:"adults,omitempty" jsonschema:"description=Adults in the Booking.com search; default 2"`
+		Rooms    *int   `json:"rooms,omitempty" jsonschema:"description=Rooms in the Booking.com search; default 1"`
+	}
 	type settingsIn struct {
-		Clock   string     `json:"clock,omitempty" jsonschema:"enum=24h,enum=12h"`
-		Units   string     `json:"units,omitempty" jsonschema:"enum=km,enum=mi"`
-		MapView *mapViewIn `json:"map_view,omitempty" jsonschema:"description=Where the map opens before the current day loads"`
-		Reset   []string   `json:"reset,omitempty" jsonschema:"description=Settings to return to their defaults: clock and/or units and/or map_view"`
+		Clock         string     `json:"clock,omitempty" jsonschema:"enum=24h,enum=12h"`
+		Units         string     `json:"units,omitempty" jsonschema:"enum=km,enum=mi"`
+		MapView       *mapViewIn `json:"map_view,omitempty" jsonschema:"description=Where the map opens before the current day loads"`
+		LodgingSearch *lodgingIn `json:"lodging_search,omitempty" jsonschema:"description=Find lodging links for unbooked evening stays"`
+		Reset         []string   `json:"reset,omitempty" jsonschema:"description=Settings to return to their defaults: clock, units, map_view and/or lodging_search"`
 	}
 	updateTripSettings, err := utils.InferTool("updateTripSettings", tripops.SummaryUpdateSettings,
 		func(ctx context.Context, in settingsIn) (MutateResult, error) {

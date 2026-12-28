@@ -56,6 +56,17 @@ func TestUpdateTripSettings(t *testing.T) {
 	if code, body := call(http.MethodPatch, path, "s-2", `{"units":"miles"}`); code != http.StatusBadRequest {
 		t.Fatalf("bad units: %d %s", code, body)
 	}
+	code, body = call(http.MethodPatch, path, "s-3", `{"lodging_search":{"provider":"booking.com","adults":3}}`)
+	if code != http.StatusOK || !strings.Contains(body, `"lodging_search":{"provider":"booking.com","adults":3,"rooms":1}`) {
+		t.Fatalf("lodging on: %d %s", code, body)
+	}
+	if code, body := call(http.MethodGet, "/api/agent/trips/uk", "", ""); code != http.StatusOK || !strings.Contains(body, `"adults":3`) {
+		t.Fatalf("getTrip lodging: %d %s", code, body)
+	}
+	code, body = call(http.MethodPatch, path, "s-4", `{"reset":["lodging_search"]}`)
+	if code != http.StatusOK || strings.Contains(body, `"lodging_search"`) {
+		t.Fatalf("lodging reset: %d %s", code, body)
+	}
 	if _, body := call(http.MethodPost, "/mcp", "", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`); !strings.Contains(body, `"updateTripSettings"`) {
 		t.Fatalf("MCP does not list updateTripSettings: %s", body)
 	}

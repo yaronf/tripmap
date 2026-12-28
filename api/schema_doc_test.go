@@ -36,4 +36,14 @@ func TestAgentSchemaDocumentIncludesPlaceInfo(t *testing.T) {
 	if !strings.Contains(workaround, "on route, in that order") || !strings.Contains(workaround, "only in stops") {
 		t.Fatalf("pin_order_workaround = %q", workaround)
 	}
+	if schemas["PlaceBooking"] == nil {
+		t.Fatal("getSchema must include PlaceBooking so booking.$ref resolves")
+	}
+	if schemas["LodgingSearch"] == nil {
+		t.Fatal("getSchema must include LodgingSearch")
+	}
+	policy, _ := doc["booking_policy"].(string)
+	if !strings.Contains(policy, "booking.kind is lodging") {
+		t.Fatalf("booking_policy = %q", policy)
+	}
 }

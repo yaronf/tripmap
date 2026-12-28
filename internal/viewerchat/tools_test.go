@@ -48,7 +48,7 @@ func (m *mockOps) RestoreVersion(context.Context, string, string) (MutateResult,
 }
 func (m *mockOps) EstimateDrive(context.Context, string, []tripops.DriveWaypoint) (tripops.DriveEstimate, error) {
 	return tripops.DriveEstimate{
-		Legs: []tripops.DriveLeg{{From: "a", To: "b", DistanceKm: 10, DurationMinutes: 12}},
+		Legs:       []tripops.DriveLeg{{From: "a", To: "b", DistanceKm: 10, DurationMinutes: 12}},
 		DistanceKm: 10, DurationMinutes: 12, Provider: "osrm",
 	}, nil
 }
@@ -268,7 +268,7 @@ func TestUpdateTripSettingsTool(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if b, _ := json.Marshal(params); !strings.Contains(string(b), `["24h","12h"]`) || !strings.Contains(string(b), `["km","mi"]`) {
+		if b, _ := json.Marshal(params); !strings.Contains(string(b), `["24h","12h"]`) || !strings.Contains(string(b), `["km","mi"]`) || !strings.Contains(string(b), `["booking.com","none"]`) {
 			t.Fatalf("schema lacks the allowed values: %s", b)
 		}
 		if _, err := tl.(tool.InvokableTool).InvokableRun(t.Context(), `{"units":"mi","reset":["clock"]}`); err != nil {

@@ -51,12 +51,27 @@ func TestApplySettings(t *testing.T) {
 	if s := trip.Settings(); s.Clock != "12h" || s.Units != "mi" || s.MapView != nil {
 		t.Fatalf("after reset: %+v", s)
 	}
+	apply(`{"lodging_search":{"provider":"booking.com"}}`)
+	if s := trip.Settings(); s.LodgingSearch == nil || s.LodgingSearch.Adults != 2 || s.LodgingSearch.Rooms != 1 {
+		t.Fatalf("lodging defaults: %+v", s.LodgingSearch)
+	}
+	apply(`{"lodging_search":{"adults":3}}`)
+	if trip.LodgingSearch == nil || trip.LodgingSearch.Adults != 3 || trip.LodgingSearch.Rooms != 1 {
+		t.Fatalf("lodging adults: %+v", trip.LodgingSearch)
+	}
+	apply(`{"reset":["lodging_search"]}`)
+	if trip.LodgingSearch != nil || trip.Settings().LodgingSearch != nil {
+		t.Fatalf("lodging reset: %+v", trip.LodgingSearch)
+	}
 }
 
 func TestApplySettingsRejects(t *testing.T) {
 	for _, body := range []string{
 		`{}`, `{"clock":"24"}`, `{"units":"miles"}`, `{"reset":["title"]}`, `{"title":"X"}`,
 		`{"map_view":{"lat":-41,"zoom":5}}`, `{"map_view":{"lat":-41,"lon":173,"zoom":40}}`,
+		`{"lodging_search":{}}`, `{"lodging_search":{"adults":3}}`,
+		`{"lodging_search":{"provider":"expedia"}}`, `{"lodging_search":{"provider":"booking.com","adults":0}}`,
+		`{"lodging_search":{"provider":"none","adults":2}}`,
 	} {
 		trip := Trip{Trip: "T", Clock: "12h"}
 		if err := ApplySettingsJSON(&trip, []byte(body)); err == nil {

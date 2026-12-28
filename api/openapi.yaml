@@ -6,6 +6,7 @@ info:
     Authenticated itinerary API (MCP tools + optional REST). Schema v2: places
     catalog plus day route/stops as place refs. Notes are human-authored —
     put enrichment in places.id.info, not notes (usage rule, not enforced).
+    A confirmed lodging or flight goes in places.id.booking, not in notes.
     Use update_day to change a day's title/notes/hike/ferry when the user asks.
     Human viewers sign in with Google, then use /me/trips/{id}/ (no capability tokens).
     Viewer pin order is not yet trip sequence: see getSchema pin_order and
@@ -121,6 +122,7 @@ paths:
         only — never overnight/endpoint), insert_day, delete_day. For overnight
         or day-endpoint or full route replacement, use replaceDayRoutes (not
         upsert_stop or swap_days). Do not put enrichment in notes.
+        A confirmed stay or flight goes in places.<id>.booking, not in notes.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -351,12 +353,14 @@ paths:
   /api/agent/trips/{id}/settings:
     patch:
       operationId: updateTripSettings
-      summary: Change trip display settings (clock, units, opening map view)
+      summary: Change trip settings (clock, units, map view, Find lodging)
       description: |
         Changes only the settings you name; use only when the user asks.
         Names in reset go back to the default: clock 24h; units from the
         country in the trip name (mi for US and UK, else km); map_view the
-        area covering all stops. getTrip returns the settings in effect.
+        area covering all stops; lodging_search off. To turn Find lodging on,
+        set lodging_search.provider to booking.com. adults defaults to 2 and
+        rooms to 1. getTrip returns the settings in effect.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -420,6 +424,25 @@ components:
           enum: [km, mi]
         map_view:
           $ref: "#/components/schemas/MapView"
+        lodging_search:
+          $ref: "#/components/schemas/LodgingSearch"
+    LodgingSearch:
+      type: object
+      additionalProperties: false
+      description: >
+        Find lodging links for unbooked evening stays. Omitted from getTrip
+        when the links are off. provider booking.com turns them on; none turns
+        them off. adults defaults to 2 and rooms to 1.
+      properties:
+        provider:
+          type: string
+          enum: [booking.com, none]
+        adults:
+          type: integer
+          minimum: 1
+        rooms:
+          type: integer
+          minimum: 1
     TripSettingsUpdate:
       type: object
       additionalProperties: false
@@ -433,12 +456,14 @@ components:
           enum: [km, mi]
         map_view:
           $ref: "#/components/schemas/MapView"
+        lodging_search:
+          $ref: "#/components/schemas/LodgingSearch"
         reset:
           type: array
           description: Settings to return to their defaults
           items:
             type: string
-            enum: [clock, units, map_view]
+            enum: [clock, units, map_view, lodging_search]
     Health:
       type: object
       properties:
@@ -578,10 +603,11 @@ components:
       type: object
       additionalProperties: false
       description: |
-        Partial place catalog upsert (top-level identity fields + optional PlaceInfo).
-        Creating a new place id requires title, lat, lon, and type at the top level
-        (server rejects creates that omit coordinates). Updating an existing place
-        may omit any of those fields.
+        Partial place catalog upsert (top-level identity fields, optional PlaceInfo,
+        and optional booking). Creating a new place id requires title, lat, lon, and
+        type at the top level (server rejects creates that omit coordinates). Updating
+        an existing place may omit any of those fields. A confirmed stay or flight
+        goes in booking, not in notes.
       properties:
         title:
           type: string
@@ -597,6 +623,7 @@ components:
           description: e.g. overnight, restaurant, attraction, via; required when creating a new place id
         notes:
           type: string
+          description: Place note. Do not record a confirmed booking here; use booking.
         photo:
           type: string
         photo_caption:
@@ -608,12 +635,13 @@ components:
           $ref: "#/components/schemas/PlaceInfo"
         booking:
           nullable: true
-          description: Confirmed reservation; set null to clear
+          description: Confirmed reservation; set null to clear. The viewer hides Find lodging only when this is set.
           allOf:
             - $ref: "#/components/schemas/PlaceBooking"
     PlaceBooking:
       type: object
       additionalProperties: false
+      description: Confirmed lodging or flight on a catalog place. Required for the viewer to treat the stay as booked.
       required: [kind]
       properties:
         kind:

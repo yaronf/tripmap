@@ -70,16 +70,16 @@ trip: Netherlands 2026
 description: Two-week road trip
 start: "2026-06-22"          # optional; day dates always = start + (day − 1); not stored per day
 
+# Optional display settings. Agents change them with updateTripSettings.
+# clock: 12h                 # default 24h
+# units: mi                  # default: mi if trip: names the US or UK, else km
+
 # Optional: unbooked evening stays get a "Find lodging" link (first night only).
-# Omit or set provider: none to disable.
+# Omit to disable. Agents change this with updateTripSettings.
 lodging_search:
   provider: booking.com      # or none
   adults: 2
   rooms: 1
-
-# Optional display settings. Agents change them with updateTripSettings.
-# clock: 12h                 # default 24h
-# units: mi                  # default: mi if trip: names the US or UK, else km
 
 # Optional: where the map opens before the current day loads. Omit it to open on
 # the area covering all stops plus a 5% margin; set it if, say, a home airport
@@ -93,6 +93,7 @@ places:
     lon: 4.9041
     type: overnight
     # optional confirmed stay; omit → search link when lodging_search is enabled
+    # A booked note is not enough: the viewer hides Find lodging only when booking is set.
     # booking: { kind: lodging, name: "…", check_in: "2026-06-22", check_out: "2026-06-24", nights: 2 }
   pancake-rocks:
     title: Pancake Rocks

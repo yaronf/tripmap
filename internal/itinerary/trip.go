@@ -120,7 +120,7 @@ type Trip struct {
 	// is ignored and stripped on write.
 	Start string `yaml:"start,omitempty" json:"start,omitempty"`
 	// LodgingSearch controls optional "Find lodging" links in the viewer.
-	// Set in the trip YAML (not a GUI). Omit or provider none/off to disable.
+	// Omit or provider none/off to disable. Agents change it with updateTripSettings.
 	LodgingSearch *LodgingSearch  `yaml:"lodging_search,omitempty" json:"lodging_search,omitempty"`
 	// Clock (24h | 12h) and Units (km | mi) are display settings; see Settings.
 	Clock string `yaml:"clock,omitempty" json:"clock,omitempty"`

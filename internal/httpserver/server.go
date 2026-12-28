@@ -84,9 +84,10 @@ func (s *Server) routes() {
 		Name:    "tripmap",
 		Version: "0.5.0",
 		Instructions: "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
-			"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
+			"do not put enrichment in notes unless the user asks. A confirmed stay or flight goes in places.<id>.booking, not in notes. " +
+			"listTrips then getTrip/getSchema before edits. " +
 			"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
-			"getTrip settings gives the clock (24h or 12h) and units (km or mi) for this trip: write times and distances that way in replies and in any text you store. Change them with updateTripSettings, only when the user asks. " +
+			"getTrip settings gives the clock (24h or 12h), units (km or mi) and Find lodging options for this trip: write times and distances that way in replies and in any text you store. Change them with updateTripSettings, only when the user asks. " +
 			"Human viewers sign in with Google (Descope), then use /me/trips/{id}/. " +
 			"Read getSchema pin_order and pin_order_workaround: the viewer pin list does not yet follow trip sequence. " +
 			"Until that is fixed, put sequenced visits on route in travel order with a visible type; do not hide the visit as via and put it only in stops.",

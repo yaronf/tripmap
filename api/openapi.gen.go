@@ -13,6 +13,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for LodgingSearchProvider.
+const (
+	BookingCom LodgingSearchProvider = "booking.com"
+	None       LodgingSearchProvider = "none"
+)
+
+// Valid indicates whether the value is a known member of the LodgingSearchProvider enum.
+func (e LodgingSearchProvider) Valid() bool {
+	switch e {
+	case BookingCom:
+		return true
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TripSettingsClock.
 const (
 	TripSettingsClockN12h TripSettingsClock = "12h"
@@ -69,15 +87,18 @@ func (e TripSettingsUpdateClock) Valid() bool {
 
 // Defines values for TripSettingsUpdateReset.
 const (
-	TripSettingsUpdateResetClock   TripSettingsUpdateReset = "clock"
-	TripSettingsUpdateResetMapView TripSettingsUpdateReset = "map_view"
-	TripSettingsUpdateResetUnits   TripSettingsUpdateReset = "units"
+	TripSettingsUpdateResetClock         TripSettingsUpdateReset = "clock"
+	TripSettingsUpdateResetLodgingSearch TripSettingsUpdateReset = "lodging_search"
+	TripSettingsUpdateResetMapView       TripSettingsUpdateReset = "map_view"
+	TripSettingsUpdateResetUnits         TripSettingsUpdateReset = "units"
 )
 
 // Valid indicates whether the value is a known member of the TripSettingsUpdateReset enum.
 func (e TripSettingsUpdateReset) Valid() bool {
 	switch e {
 	case TripSettingsUpdateResetClock:
+		return true
+	case TripSettingsUpdateResetLodgingSearch:
 		return true
 	case TripSettingsUpdateResetMapView:
 		return true
@@ -166,6 +187,16 @@ type InsertDay struct {
 	} `json:"day,omitempty"`
 }
 
+// LodgingSearch Find lodging links for unbooked evening stays. Omitted from getTrip when the links are off. provider booking.com turns them on; none turns them off. adults defaults to 2 and rooms to 1.
+type LodgingSearch struct {
+	Adults   *int                   `json:"adults,omitempty"`
+	Provider *LodgingSearchProvider `json:"provider,omitempty"`
+	Rooms    *int                   `json:"rooms,omitempty"`
+}
+
+// LodgingSearchProvider defines model for LodgingSearch.Provider.
+type LodgingSearchProvider string
+
 // MapView Where the viewer map opens before the current day loads
 type MapView struct {
 	Lat float32 `json:"lat"`
@@ -190,7 +221,7 @@ type MutateResult struct {
 	ViewerUrl *string `json:"viewer_url,omitempty"`
 }
 
-// PlaceBooking defines model for PlaceBooking.
+// PlaceBooking Confirmed lodging or flight on a catalog place. Required for the viewer to treat the stay as booked.
 type PlaceBooking struct {
 	Address *string `json:"address,omitempty"`
 
@@ -244,12 +275,13 @@ type PlaceLogistics struct {
 	Parking      *string `json:"parking,omitempty"`
 }
 
-// PlacePatch Partial place catalog upsert (top-level identity fields + optional PlaceInfo).
-// Creating a new place id requires title, lat, lon, and type at the top level
-// (server rejects creates that omit coordinates). Updating an existing place
-// may omit any of those fields.
+// PlacePatch Partial place catalog upsert (top-level identity fields, optional PlaceInfo,
+// and optional booking). Creating a new place id requires title, lat, lon, and
+// type at the top level (server rejects creates that omit coordinates). Updating
+// an existing place may omit any of those fields. A confirmed stay or flight
+// goes in booking, not in notes.
 type PlacePatch struct {
-	// Booking Confirmed reservation; set null to clear
+	// Booking Confirmed reservation; set null to clear. The viewer hides Find lodging only when this is set.
 	Booking *PlaceBooking `json:"booking,omitempty"`
 
 	// Info Structured enrichment for a place (optional throughout). Does not include title, lat, lon, or type — those belong on the place object itself. Opening hours belong in logistics.opening_hours (not under stats).
@@ -262,7 +294,9 @@ type PlacePatch struct {
 	Lon *float32 `json:"lon,omitempty"`
 
 	// MapsUrl Google Maps place URL for the viewer pin; when set, overrides lat/lon search
-	MapsUrl      *string `json:"maps_url,omitempty"`
+	MapsUrl *string `json:"maps_url,omitempty"`
+
+	// Notes Place note. Do not record a confirmed booking here; use booking.
 	Notes        *string `json:"notes,omitempty"`
 	Photo        *string `json:"photo,omitempty"`
 	PhotoCaption *string `json:"photo_caption,omitempty"`
@@ -382,6 +416,9 @@ type TripPatch struct {
 type TripSettings struct {
 	Clock *TripSettingsClock `json:"clock,omitempty"`
 
+	// LodgingSearch Find lodging links for unbooked evening stays. Omitted from getTrip when the links are off. provider booking.com turns them on; none turns them off. adults defaults to 2 and rooms to 1.
+	LodgingSearch *LodgingSearch `json:"lodging_search,omitempty"`
+
 	// MapView Where the viewer map opens before the current day loads
 	MapView *MapView           `json:"map_view,omitempty"`
 	Units   *TripSettingsUnits `json:"units,omitempty"`
@@ -396,6 +433,9 @@ type TripSettingsUnits string
 // TripSettingsUpdate defines model for TripSettingsUpdate.
 type TripSettingsUpdate struct {
 	Clock *TripSettingsUpdateClock `json:"clock,omitempty"`
+
+	// LodgingSearch Find lodging links for unbooked evening stays. Omitted from getTrip when the links are off. provider booking.com turns them on; none turns them off. adults defaults to 2 and rooms to 1.
+	LodgingSearch *LodgingSearch `json:"lodging_search,omitempty"`
 
 	// MapView Where the viewer map opens before the current day loads
 	MapView *MapView `json:"map_view,omitempty"`
@@ -557,7 +597,7 @@ type ServerInterface interface {
 	// RestoreVersion Restore a prior YAML version
 	// (POST /api/agent/trips/{id}/restore)
 	RestoreVersion(w http.ResponseWriter, r *http.Request, id string, params RestoreVersionParams)
-	// UpdateTripSettings Change trip display settings (clock, units, opening map view)
+	// UpdateTripSettings Change trip settings (clock, units, map view, Find lodging)
 	// (PATCH /api/agent/trips/{id}/settings)
 	UpdateTripSettings(w http.ResponseWriter, r *http.Request, id string, params UpdateTripSettingsParams)
 	// ListVersions List YAML versions

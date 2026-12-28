@@ -89,7 +89,7 @@ const (
 	SummaryListVersions     = "List YAML versions"
 	SummaryGetVersion       = "Get YAML for a prior version"
 	SummaryRestoreVersion   = "Restore a prior YAML version"
-	SummaryUpdateSettings   = "Change trip display settings: clock (24h/12h), units (km/mi), opening map view. Only when the user asks."
+	SummaryUpdateSettings   = "Change trip settings: clock (24h/12h), units (km/mi), opening map view, Find lodging. Only when the user asks."
 )
 
 var (
