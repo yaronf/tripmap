@@ -1,6 +1,6 @@
 # Runbook: ChatGPT Agent MCP (tripmap)
 
-Primary agent surface is **Streamable HTTP MCP** at `https://tripmap.sheffer.org/mcp`, authenticated with the same **agent Bearer** as `/api/agent/*`. Hellō login is for human viewers only (not agents).
+Primary agent surface is **Streamable HTTP MCP** at `https://tripmap.sheffer.org/mcp`, authenticated with the same **agent Bearer** as `/api/agent/*`. Google sign-in is for human viewers only (not agents).
 
 **One secret name everywhere:** `AGENT_BEARER_TOKEN` (raw token, no `Bearer ` prefix). Used by tripmapd, curl/smoke scripts, ChatGPT Agent MCP config, Cursor, and the ADK experiment.
 
@@ -15,7 +15,7 @@ Do **not** put the Bearer into a coding-agent workspace MCP config that shares t
 | `POST https://tripmap.sheffer.org/mcp` | Bearer (`Authorization: Bearer …`) |
 | `GET /openapi.yaml` | Public (schema only) |
 | `/api/agent/*` | Same Bearer (scripts / optional clients) |
-| Viewer `/me/trips/…` | Viewer session (after Hellō login) |
+| Viewer `/me/trips/…` | Viewer session (after Google sign-in) |
 
 ## ChatGPT Agent setup
 

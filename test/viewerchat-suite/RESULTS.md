@@ -1,6 +1,6 @@
 # Results — viewer-chat e2e (MT + S)
 
-Harness: [`test/viewerchat-suite`](./) · in-process tripmapd · Hellō + SSE · [`internal/mteval`](../../internal/mteval)
+Harness: [`test/viewerchat-suite`](./) · in-process tripmapd · session cookie + SSE · [`internal/mteval`](../../internal/mteval)
 
 ## MT (multi-turn) — last run 2026-08-21 · `gpt-5-mini`
 

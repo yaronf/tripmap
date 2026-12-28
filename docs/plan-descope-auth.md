@@ -340,7 +340,7 @@ yaronf@gmx.com,,yes
 friend@example.com,,yes
 ```
 
-`sub` column can stay in the file format for backwards compatibility but **auth ignores it**. No backfill workflow, no DB.
+The `sub` column was dropped on 2026-12-28; a file that still has one loads fine and the column is ignored. No backfill workflow, no DB.
 
 ---
 
@@ -351,7 +351,7 @@ friend@example.com,,yes
 3. Google consent screen → **Production**, app name **Tripmap**.
 4. Code + infra; local smoke (localhost).
 5. Deploy; prod smoke (§8).
-6. Remove Hellō app + `HELLO_*` secrets/params.
+6. Remove Hellō app + `HELLO_*` secrets/params. Repo and AWS: done 2026-12-28. The app registration at Hellō is deleted by hand.
 
 ---
 

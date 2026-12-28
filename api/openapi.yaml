@@ -7,7 +7,7 @@ info:
     catalog plus day route/stops as place refs. Notes are human-authored —
     put enrichment in places.id.info, not notes (usage rule, not enforced).
     Use update_day to change a day's title/notes/hike/ferry when the user asks.
-    Human viewers sign in with Hellō, then use /me/trips/{id}/ (no capability tokens).
+    Human viewers sign in with Google, then use /me/trips/{id}/ (no capability tokens).
     Viewer pin order is not yet trip sequence: see getSchema pin_order and
     pin_order_workaround. Until that is fixed, put sequenced visits on route
     in travel order with a visible type; do not hide the visit as via and put
@@ -763,7 +763,7 @@ components:
           type: integer
         viewer_url:
           type: string
-          description: Signed-in tripmap viewer path /me/trips/{id}/ (Hellō login required)
+          description: Signed-in tripmap viewer path /me/trips/{id}/ (Google sign-in required)
         bundle_ok:
           type: boolean
         bundle_error:

@@ -4,7 +4,7 @@ tripmap turns a YAML road-trip itinerary into:
 
 - **KML** for Google Earth / My Maps
 - **A static PWA** for day-by-day viewing (local or hosted)
-- **A hosted service** (CloudFront + `tripmapd`) — Hellō sign-in for human viewers, Bearer-auth **MCP** (and REST) for agents
+- **A hosted service** (CloudFront + `tripmapd`) — Google sign-in (via Descope) for human viewers, Bearer-auth **MCP** (and REST) for agents
 
 Each day has map markers and a route line (real roads when OSRM is enabled). The schema separates **where you drive** (`route:`) from **side visits** (`stops:`), with a shared `places:` catalog (schema v2).
 
@@ -14,7 +14,7 @@ Paths relative to your public base URL (`PUBLIC_BASE_URL`):
 
 | Surface | Path / notes |
 |---------|----------------|
-| Home / Hellō login | `/` |
+| Home / Google sign-in | `/` |
 | Trip viewer (signed in) | `/me/trips/{id}/` — notes + shared comments |
 | Agent MCP (ChatGPT Agent) | `POST /mcp` — same Bearer as the agent API |
 | OpenAPI | `GET /openapi.yaml` (from [`api/openapi.yaml`](api/openapi.yaml); `go generate ./api` regenerates routes) |

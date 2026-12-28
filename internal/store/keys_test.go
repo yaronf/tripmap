@@ -6,7 +6,7 @@ func TestValidateIdempotencyKey(t *testing.T) {
 	ok := []string{
 		"create-1",
 		"smoke-1786129890-put",
-		"hello-oauth:abcDEF123_-",
+		"oauth:abcDEF123_-",
 		"abcdef0123456789",
 	}
 	for _, k := range ok {

@@ -47,7 +47,7 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 | Comments | Unversioned S3 |
 | ChatGPT | Actions → OpenAPI Bearer |
 | Cursor / GH | Local YAML + git; publish/pull via OpenAPI |
-| Viewer + comments | Hellō `/me/trips/{id}/` on `https://tripmap.sheffer.org` |
+| Viewer + comments | Google sign-in (Descope), then `/me/trips/{id}/` on `https://tripmap.sheffer.org` |
 | Offline comments | Cached read-only |
 
 ### Non-goals (this plan)
@@ -97,8 +97,7 @@ Repo path (to add): `infra/`
 
 - S3 itineraries (versioning ON, Block Public Access)
 - S3 comments (versioning OFF)
-- Secrets Manager `tripmap/agent-bearer` (generate or pass as parameter — prefer generate-once and leave)
-- Secrets Manager `tripmap/hello-session` (HMAC for Hellō session cookies; separate from the agent Bearer)
+- Secrets are not in this stack: they are Parameter Store SecureStrings under `/tripmap/` (see [runbook-lambda.md](runbook-lambda.md))
 - ECR repository `tripmapd`
 - Outputs: bucket names, secret ARNs, ECR URI
 - (Until Phase D cleanup) legacy ECS task/execution/infrastructure roles may still exist
@@ -149,7 +148,7 @@ When compute is deleted, GPT Actions and capability URLs are simply **offline** 
 | **tripmapd container** | compute | Viewer, comments, OpenAPI, bundle regenerate |
 | **S3 itineraries / comments** | data | Live data |
 | **ECR** | data | Image kept between seasons |
-| **Secrets Manager** | data | Agent Bearer + Hellō session HMAC |
+| **Parameter Store** | none (set by hand) | Agent Bearer, session HMAC, OpenAI key, origin secret |
 | **Instance role** | compute (`tripmap-ec2`) | S3 + Secrets Manager + ECR pull + SSM |
 | **AWS MCP (optional)** | — | Cursor → S3 under your IAM |
 
@@ -229,7 +228,7 @@ Prefer **CloudFormation** over click-ops for buckets/roles/compute. You still ap
 
 ### Deploy IAM (`tripmap-deploy`)
 
-Least-privilege user for ECR push, `tripmap-compute` create/update/delete, and S3 inspect/seed. **Cannot** delete `tripmap-data`, read `tripmap/agent-bearer` or `tripmap/hello-session`, or administer the account.
+Least-privilege user for ECR push, `tripmap-lambda` and `tripmap-edge` updates, and S3 inspect/seed. **Cannot** delete `tripmap-data`, read `/tripmap/secrets/*`, or administer the account.
 
 Stack `tripmap-deploy-iam` owns the **managed policy** + **user**. Group `tripmap-deploy` is CLI-managed (avoids CFN AlreadyExists): attach policy `tripmap-deploy` and AWS managed **`SignInLocalDevelopmentAccess`**, add the user as a member.
 
@@ -348,9 +347,9 @@ Capability URL format: `https://tripmap.sheffer.org/t/{id}/{token}/` (token plai
 
 | Name | Source |
 |------|--------|
-| `AGENT_BEARER_TOKEN` | Secrets Manager (data stack) |
-| `HELLO_SESSION_SECRET` | Secrets Manager `tripmap/hello-session` (data stack) |
-| User ACL (Hellō) | `config/users.csv` in the image (`USERS_FILE`; gitignored — use `users.example.csv`) |
+| `AGENT_BEARER_TOKEN` | Parameter Store `/tripmap/secrets/agent-bearer` |
+| `SESSION_SECRET` | Parameter Store `/tripmap/secrets/session` |
+| User ACL | `config/users.csv` in the image (`USERS_FILE`; gitignored — use `users.example.csv`) |
 | `ITINERARIES_BUCKET` / `COMMENTS_BUCKET` | Data stack outputs |
 | `AWS_REGION` | `eu-central-1` |
 | `PUBLIC_BASE_URL` | Import from `tripmap-edge` → `https://tripmap.sheffer.org` |

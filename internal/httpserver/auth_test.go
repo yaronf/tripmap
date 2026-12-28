@@ -132,7 +132,6 @@ func TestIdentityAllowedEmailOnly(t *testing.T) {
 	srv := New(Config{
 		AgentBearerToken: "secret",
 		AllowedEmails:    []string{"yaronf@gmx.com"},
-		AllowedSubs:      []string{"sub_ignored"},
 		MaxYAMLBytes:     1024,
 		RouteMode:        "straight",
 	}, store.NewMem())

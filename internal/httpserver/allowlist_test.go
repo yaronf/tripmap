@@ -20,13 +20,7 @@ func TestLoadUsersFile(t *testing.T) {
 	if len(u.LoginEmails) != 4 || u.LoginEmails[0] != "yaronf@gmx.com" || u.LoginEmails[3] != "noop@x.y" {
 		t.Fatalf("login emails=%v", u.LoginEmails)
 	}
-	if len(u.LoginSubs) != 1 || u.LoginSubs[0] != "sub_abc" {
-		t.Fatalf("login subs=%v", u.LoginSubs)
-	}
 	if len(u.ChatEmails) != 2 || u.ChatEmails[0] != "yaronf@gmx.com" || u.ChatEmails[1] != "other@example.com" {
 		t.Fatalf("chat emails=%v", u.ChatEmails)
-	}
-	if len(u.ChatSubs) != 1 || u.ChatSubs[0] != "sub_abc" {
-		t.Fatalf("chat subs=%v", u.ChatSubs)
 	}
 }

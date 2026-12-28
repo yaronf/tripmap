@@ -83,4 +83,4 @@ curl -fsS -m 30 -X POST "$BASE_URL/mcp" \
 echo ok
 
 echo "SMOKE PASS id=$ID"
-echo "Viewer (Hellō sign-in): ${VIEWER_URL}"
+echo "Viewer (Google sign-in): ${VIEWER_URL}"

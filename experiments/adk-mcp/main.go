@@ -35,7 +35,7 @@ import (
 const mcpServerInstructions = "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
 	"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
 	"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
-	"Human viewers sign in with Hellō, then use /me/trips/<id>/."
+	"Human viewers sign in with Google, then use /me/trips/<id>/."
 
 const (
 	defaultMCPURL = "https://tripmap.sheffer.org/mcp"

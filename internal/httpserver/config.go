@@ -21,11 +21,9 @@ type Config struct {
 	DescopeProjectID       string
 	SessionSecret          string
 	AllowedEmails          []string // lowercase sign-in ACL (email only)
-	AllowedSubs            []string // unused in v1; kept for CSV compat
 	OpenAIAPIKey           string
 	OpenAIModel            string
 	ChatAllowedEmails      []string // lowercase; subset allowed to chat
-	ChatAllowedSubs        []string // unused for chat ACL in v1
 	ContactEmail           string   // privacy / legal contact (CONTACT_EMAIL)
 	GoogleSiteVerification string   // Search Console HTML tag (GOOGLE_SITE_VERIFICATION)
 	OriginSecret           string   // when set, requests must carry it in originSecretHeader
@@ -83,12 +81,10 @@ func LoadConfig() (Config, error) {
 			return Config{}, fmt.Errorf("users file %s: %w", path, err)
 		}
 		cfg.AllowedEmails = users.LoginEmails
-		cfg.AllowedSubs = users.LoginSubs
 		if len(cfg.AllowedEmails) == 0 {
 			return Config{}, fmt.Errorf("users file %s has no sign-in email rows", path)
 		}
 		cfg.ChatAllowedEmails = users.ChatEmails
-		cfg.ChatAllowedSubs = users.ChatSubs
 	}
 	if cfg.OpenAIAPIKey != "" {
 		if cfg.DescopeProjectID == "" {
@@ -98,9 +94,8 @@ func LoadConfig() (Config, error) {
 				return Config{}, fmt.Errorf("users file %s: %w", path, err)
 			}
 			cfg.ChatAllowedEmails = users.ChatEmails
-			cfg.ChatAllowedSubs = users.ChatSubs
 		}
-		if len(cfg.ChatAllowedEmails) == 0 && len(cfg.ChatAllowedSubs) == 0 {
+		if len(cfg.ChatAllowedEmails) == 0 {
 			return Config{}, fmt.Errorf("users file %s has no chat=yes rows (required when OpenAI is configured)", resolveUsersPath())
 		}
 	}
@@ -109,9 +104,6 @@ func LoadConfig() (Config, error) {
 
 func resolveSessionSecret() (string, error) {
 	if s := strings.TrimSpace(os.Getenv("SESSION_SECRET")); s != "" {
-		return s, nil
-	}
-	if s := strings.TrimSpace(os.Getenv("HELLO_SESSION_SECRET")); s != "" {
 		return s, nil
 	}
 	raw, err := secretString("SESSION")

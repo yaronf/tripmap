@@ -24,9 +24,6 @@ func main() {
 
 	secret := strings.TrimSpace(os.Getenv("SESSION_SECRET"))
 	if secret == "" {
-		secret = strings.TrimSpace(os.Getenv("HELLO_SESSION_SECRET"))
-	}
-	if secret == "" {
 		fmt.Fprintln(os.Stderr, "SESSION_SECRET required")
 		os.Exit(2)
 	}

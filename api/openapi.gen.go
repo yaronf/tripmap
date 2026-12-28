@@ -81,7 +81,7 @@ type MutateResult struct {
 	SchemaVersion *int    `json:"schema_version,omitempty"`
 	VersionId     *string `json:"version_id,omitempty"`
 
-	// ViewerUrl Signed-in tripmap viewer path /me/trips/{id}/ (Hellō login required)
+	// ViewerUrl Signed-in tripmap viewer path /me/trips/{id}/ (Google sign-in required)
 	ViewerUrl *string `json:"viewer_url,omitempty"`
 }
 

@@ -1,6 +1,6 @@
 # Runbook: in-viewer chat (Persona + Eino)
 
-Hellō-signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pane (Persona). The backend agent is Eino OpenAI **Responses** (`gpt-6.1-terra` by default) with hosted **`web_search`** (discovery only; low context; not on yes/confirm turns) plus in-process itinerary tools. Tool implementations share `internal/tripops` with HTTP/MCP (chat binders only fix trip id, viewer-day defaults, logging).
+Signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pane (Persona). The backend agent is Eino OpenAI **Responses** (`gpt-6.1-terra` by default) with hosted **`web_search`** (discovery only; low context; not on yes/confirm turns) plus in-process itinerary tools. Tool implementations share `internal/tripops` with HTTP/MCP (chat binders only fix trip id, viewer-day defaults, logging).
 
 ## Enable
 
@@ -8,7 +8,7 @@ Hellō-signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pa
 2. **OpenAI:** set `OPENAI_API_KEY` or `OPENAI_SECRET_JSON` (`{"api_key":"sk-..."}`). Optional `OPENAI_MODEL` (default `gpt-6.1-terra`). Hosted `web_search` uses the same key (OpenAI bills search separately).
 3. Without a key, chat dark-ships: `/auth/me` → `chat_enabled: false`, `POST …/api/chat` → 503.
 
-Deploy: `tripmapd` reads the key from Parameter Store `/tripmap/secrets/openai`, and `infra/lambda.yaml` sets `OPENAI_MODEL=gpt-6.1-terra`. Bake `users.csv` with chat ACL into the image (same as Hellō allowlist).
+Deploy: `tripmapd` reads the key from Parameter Store `/tripmap/secrets/openai`, and `infra/lambda.yaml` sets `OPENAI_MODEL=gpt-6.1-terra`. Bake `users.csv` with chat ACL into the image (same file as the sign-in allowlist).
 
 ## Local smoke
 
@@ -25,11 +25,11 @@ set -a && source .env && set +a
 BASE_URL=http://127.0.0.1:8080 ./scripts/smoke-chat.sh
 ```
 
-Requires `AGENT_BEARER_TOKEN`, `HELLO_SESSION_SECRET`, `OPENAI_API_KEY`, and a `chat=yes` email in `users.csv` (or `CHAT_EMAIL=…`).
+Requires `AGENT_BEARER_TOKEN`, `SESSION_SECRET`, `OPENAI_API_KEY`, and a `chat=yes` email in `users.csv` (or `CHAT_EMAIL=…`).
 
 ## Viewer-chat e2e (laptop)
 
-[`test/viewerchat-suite`](../test/viewerchat-suite/) runs MT (multi-turn context) and S (one-shot sophistication) scripts through in-process tripmapd (Hellō cookie + SSE). With `ITINERARIES_BUCKET` unset, the runner uses a mem store and seeds `adk-eval` from prod (`TRIPMAP_SEED_URL`, default `https://tripmap.sheffer.org`) via agent `getVersion`. Needs OpenAI + Hellō secrets + agent Bearer.
+[`test/viewerchat-suite`](../test/viewerchat-suite/) runs MT (multi-turn context) and S (one-shot sophistication) scripts through in-process tripmapd (session cookie + SSE). With `ITINERARIES_BUCKET` unset, the runner uses a mem store and seeds `adk-eval` from prod (`TRIPMAP_SEED_URL`, default `https://tripmap.sheffer.org`) via agent `getVersion`. Needs OpenAI + session secrets + agent Bearer.
 
 ```bash
 set -a && source .env && set +a

@@ -1,6 +1,6 @@
 # Viewer-chat e2e suite
 
-Drives conversation scripts through **in-viewer chat** (Hellō cookie + SSE) against an
+Drives conversation scripts through **in-viewer chat** (session cookie + SSE) against an
 **in-process** `tripmapd` on localhost. Scores with shared [`internal/mteval`](../../internal/mteval).
 
 Two families share the same harness:
@@ -18,7 +18,7 @@ From the repo root, with a normal tripmap `.env`:
 
 - `OPENAI_API_KEY` or `OPENAI_SECRET_JSON`
 - `OPENAI_MODEL` (optional; default `gpt-5-mini`)
-- `HELLO_SESSION_SECRET`
+- `SESSION_SECRET`
 - `AGENT_BEARER_TOKEN`
 - `ITINERARIES_BUCKET` (optional): if set, restores seed in S3; if unset, uses **mem store** and seeds YAML from `TRIPMAP_SEED_URL` (default `https://tripmap.sheffer.org`) via agent `getVersion`
 - `config/users.csv` with a `chat=yes` email (or set `CHAT_EMAIL`)
