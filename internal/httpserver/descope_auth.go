@@ -34,10 +34,12 @@ func (s *Server) authCallbackURI() string {
 }
 
 // authCallbackURIForRequest prefers the browser Host on loopback so cookies and
-// Descope redirectURL stay on the same site (localhost vs 127.0.0.1).
+// Descope redirectURL stay on the same site (localhost vs 127.0.0.1). An https
+// PublicBaseURL always wins: behind a local proxy (the Lambda adapter) a
+// loopback Host does not mean a local browser.
 func (s *Server) authCallbackURIForRequest(r *http.Request) string {
 	host := r.Host
-	if host != "" && isLoopbackHost(host) {
+	if isLoopbackHost(host) && !strings.HasPrefix(s.cfg.PublicBaseURL, "https://") {
 		return requestScheme(r) + "://" + host + "/auth/callback"
 	}
 	return s.authCallbackURI()

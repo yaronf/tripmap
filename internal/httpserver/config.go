@@ -28,6 +28,7 @@ type Config struct {
 	ChatAllowedSubs        []string // unused for chat ACL in v1
 	ContactEmail           string   // privacy / legal contact (CONTACT_EMAIL)
 	GoogleSiteVerification string   // Search Console HTML tag (GOOGLE_SITE_VERIFICATION)
+	OriginSecret           string   // when set, requests must carry it in originSecretHeader
 }
 
 // LoadConfig reads configuration from the environment.
@@ -42,8 +43,6 @@ func LoadConfig() (Config, error) {
 		OSRMBaseURL:            strings.TrimRight(os.Getenv("OSRM_BASE_URL"), "/"),
 		RouteMode:              envOr("ROUTE_MODE", "osrm"),
 		DescopeProjectID:       strings.TrimSpace(os.Getenv("DESCOPE_PROJECT_ID")),
-		SessionSecret:          resolveSessionSecret(),
-		OpenAIAPIKey:           resolveOpenAIAPIKey(),
 		OpenAIModel:            envOr("OPENAI_MODEL", "gpt-6.1-terra"),
 		ContactEmail:           strings.TrimSpace(os.Getenv("CONTACT_EMAIL")),
 		GoogleSiteVerification: strings.TrimSpace(os.Getenv("GOOGLE_SITE_VERIFICATION")),
@@ -56,11 +55,23 @@ func LoadConfig() (Config, error) {
 		cfg.MaxYAMLBytes = n
 	}
 
-	token, err := resolveAgentToken()
-	if err != nil {
+	var err error
+	if cfg.AgentBearerToken, err = resolveAgentToken(); err != nil {
 		return Config{}, err
 	}
-	cfg.AgentBearerToken = token
+	if cfg.SessionSecret, err = resolveSessionSecret(); err != nil {
+		return Config{}, err
+	}
+	if cfg.OpenAIAPIKey, err = resolveOpenAIAPIKey(); err != nil {
+		return Config{}, err
+	}
+	if cfg.OriginSecret, err = resolveOriginSecret(); err != nil {
+		return Config{}, err
+	}
+	// The Lambda function URL is public, so refuse to run there without the check.
+	if os.Getenv("AWS_LAMBDA_FUNCTION_NAME") != "" && cfg.OriginSecret == "" {
+		return Config{}, fmt.Errorf("ORIGIN_SECRET or ORIGIN_SSM_PARAM required on Lambda")
+	}
 
 	if cfg.DescopeProjectID != "" && cfg.SessionSecret == "" {
 		return Config{}, fmt.Errorf("SESSION_SECRET required when DESCOPE_PROJECT_ID is set")
@@ -96,41 +107,50 @@ func LoadConfig() (Config, error) {
 	return cfg, nil
 }
 
-func resolveSessionSecret() string {
+func resolveSessionSecret() (string, error) {
 	if s := strings.TrimSpace(os.Getenv("SESSION_SECRET")); s != "" {
-		return s
+		return s, nil
 	}
 	if s := strings.TrimSpace(os.Getenv("HELLO_SESSION_SECRET")); s != "" {
-		return s
+		return s, nil
 	}
-	raw, err := secretStringFromARN("SESSION_SECRET_ARN")
-	if err != nil || raw == "" {
-		return ""
+	raw, err := secretString("SESSION")
+	if err != nil {
+		return "", err
 	}
-	// ECS injected the JSON key "secret"; full JSON or bare string both work.
+	// Full JSON {"secret":"..."} or a bare string both work.
 	if v, err := jsonField(raw, "secret"); err == nil && v != "" {
-		return v
+		return v, nil
 	}
-	return strings.TrimSpace(raw)
+	return strings.TrimSpace(raw), nil
 }
 
-func resolveOpenAIAPIKey() string {
+func resolveOpenAIAPIKey() (string, error) {
 	if k := strings.TrimSpace(os.Getenv("OPENAI_API_KEY")); k != "" {
-		return k
+		return k, nil
 	}
 	if raw := strings.TrimSpace(os.Getenv("OPENAI_SECRET_JSON")); raw != "" {
 		if k, err := jsonField(raw, "api_key"); err == nil && k != "" {
-			return k
+			return k, nil
 		}
 	}
-	raw, err := secretStringFromARN("OPENAI_SECRET_ARN")
+	raw, err := secretString("OPENAI")
 	if err != nil || raw == "" {
-		return ""
+		return "", err
 	}
-	if k, err := jsonField(raw, "api_key"); err == nil {
-		return k
+	k, err := jsonField(raw, "api_key")
+	if err != nil || k == "" {
+		return "", fmt.Errorf("OpenAI secret must be JSON with an api_key field")
 	}
-	return ""
+	return k, nil
+}
+
+func resolveOriginSecret() (string, error) {
+	if s := strings.TrimSpace(os.Getenv("ORIGIN_SECRET")); s != "" {
+		return s, nil
+	}
+	raw, err := secretString("ORIGIN")
+	return strings.TrimSpace(raw), err
 }
 
 func resolveAgentToken() (string, error) {
@@ -147,19 +167,19 @@ func resolveAgentToken() (string, error) {
 		}
 		return "", fmt.Errorf("AGENT_BEARER_SECRET_JSON missing token key")
 	}
-	raw, err := secretStringFromARN("AGENT_BEARER_SECRET_ARN")
+	raw, err := secretString("AGENT_BEARER")
 	if err != nil {
 		return "", err
 	}
 	if raw == "" {
-		return "", fmt.Errorf("set AGENT_BEARER_TOKEN, AGENT_BEARER_SECRET_JSON, or AGENT_BEARER_SECRET_ARN")
+		return "", fmt.Errorf("set AGENT_BEARER_TOKEN, AGENT_BEARER_SECRET_JSON, AGENT_BEARER_SSM_PARAM, or AGENT_BEARER_SECRET_ARN")
 	}
 	t, err := jsonField(raw, "token")
 	if err != nil {
-		return "", fmt.Errorf("AGENT_BEARER_SECRET_ARN: %w", err)
+		return "", fmt.Errorf("agent bearer secret: %w", err)
 	}
 	if t == "" {
-		return "", fmt.Errorf("AGENT_BEARER_SECRET_ARN missing token key")
+		return "", fmt.Errorf("agent bearer secret missing token key")
 	}
 	return t, nil
 }

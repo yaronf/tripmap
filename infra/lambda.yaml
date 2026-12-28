@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  tripmap serverless compute (eu-central-1): tripmapd container image on Lambda
+  with a streaming function URL behind CloudFront (tripmap-edge). No idle cost.
+  Requires tripmap-data and tripmap-edge exports, and Parameter Store secrets
+  created by scripts/migrate-secrets-to-ssm.sh.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: tripmap
+    AllowedPattern: "^[a-z0-9-]+$"
+  ImageTag:
+    Type: String
+    Description: ECR image tag to run (linux/arm64, built without attestations)
+  DescopeProjectID:
+    Type: String
+    Description: Descope project ID (public). Empty disables /auth/login.
+  GoogleSiteVerification:
+    Type: String
+    Default: ""
+  MemorySize:
+    Type: Number
+    Default: 1024
+    Description: MB. CPU scales with memory; tripmapd itself needs about 12 MB.
+  MaxConcurrency:
+    Type: Number
+    Default: 10
+    Description: Upper bound on parallel requests, which also bounds cost if the public URL is hammered.
+
+Resources:
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-app"
+      RetentionInDays: 30
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-lambda"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: TripmapRuntime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ProjectName}-app:*"
+              - Sid: ItinerariesList
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:ListBucketVersions
+                Resource:
+                  Fn::Sub:
+                    - "arn:aws:s3:::${Bucket}"
+                    - Bucket:
+                        Fn::ImportValue: !Sub "${ProjectName}-ItinerariesBucket"
+              - Sid: ItinerariesObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource:
+                  Fn::Sub:
+                    - "arn:aws:s3:::${Bucket}/*"
+                    - Bucket:
+                        Fn::ImportValue: !Sub "${ProjectName}-ItinerariesBucket"
+              - Sid: CommentsList
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource:
+                  Fn::Sub:
+                    - "arn:aws:s3:::${Bucket}"
+                    - Bucket:
+                        Fn::ImportValue: !Sub "${ProjectName}-CommentsBucket"
+              - Sid: CommentsObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource:
+                  Fn::Sub:
+                    - "arn:aws:s3:::${Bucket}/*"
+                    - Bucket:
+                        Fn::ImportValue: !Sub "${ProjectName}-CommentsBucket"
+              # SecureStrings use the AWS-managed aws/ssm key, which needs no
+              # separate kms:Decrypt grant.
+              - Sid: ReadSecrets
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${ProjectName}/secrets/*"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${ProjectName}/edge/origin-secret"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: LogGroup
+    Properties:
+      FunctionName: !Sub "${ProjectName}-app"
+      PackageType: Image
+      Architectures: [arm64]
+      Code:
+        ImageUri: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ProjectName}d:${ImageTag}"
+      Role: !GetAtt Role.Arn
+      MemorySize: !Ref MemorySize
+      # Long enough for a slow chat turn; Lambda's own maximum is 900.
+      Timeout: 600
+      ReservedConcurrentExecutions: !Ref MaxConcurrency
+      Environment:
+        Variables:
+          AWS_LWA_INVOKE_MODE: response_stream
+          AWS_LWA_READINESS_CHECK_PATH: /health
+          ROUTE_MODE: osrm
+          OPENAI_MODEL: gpt-6.1-terra
+          DESCOPE_PROJECT_ID: !Ref DescopeProjectID
+          GOOGLE_SITE_VERIFICATION: !Ref GoogleSiteVerification
+          PUBLIC_BASE_URL:
+            Fn::ImportValue: !Sub "${ProjectName}-PublicBaseURL"
+          ITINERARIES_BUCKET:
+            Fn::ImportValue: !Sub "${ProjectName}-ItinerariesBucket"
+          COMMENTS_BUCKET:
+            Fn::ImportValue: !Sub "${ProjectName}-CommentsBucket"
+          AGENT_BEARER_SSM_PARAM: !Sub "/${ProjectName}/secrets/agent-bearer"
+          SESSION_SSM_PARAM: !Sub "/${ProjectName}/secrets/session"
+          OPENAI_SSM_PARAM: !Sub "/${ProjectName}/secrets/openai"
+          ORIGIN_SSM_PARAM: !Sub "/${ProjectName}/edge/origin-secret"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Stack
+          Value: lambda
+
+  # Public URL; tripmapd rejects requests without the CloudFront origin secret.
+  # CloudFront OAC is not used because it needs clients to hash POST/PUT bodies.
+  FunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref Function
+      AuthType: NONE
+      InvokeMode: RESPONSE_STREAM
+
+  # Public function URLs need both permissions.
+  UrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+  InvokeViaUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  FunctionName:
+    Value: !Ref Function
+  OriginHost:
+    Description: CloudFront origin hostname (scripts/switch-origin.sh lambda)
+    Value: !Select [2, !Split ["/", !GetAtt FunctionUrl.FunctionUrl]]

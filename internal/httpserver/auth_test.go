@@ -92,6 +92,20 @@ func TestAuthCallbackURIUsesRequestHostOnLoopback(t *testing.T) {
 	}
 }
 
+func TestAuthCallbackURIPrefersHTTPSBaseOverLoopbackHost(t *testing.T) {
+	srv := New(Config{
+		AgentBearerToken: "secret",
+		PublicBaseURL:    "https://tripmap.sheffer.org",
+		MaxYAMLBytes:     1024,
+		RouteMode:        "straight",
+	}, store.NewMem())
+	req := httptest.NewRequest(http.MethodGet, "/auth/login", nil)
+	req.Host = "127.0.0.1:8080"
+	if got := srv.authCallbackURIForRequest(req); got != "https://tripmap.sheffer.org/auth/callback" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestRootShowsGoogleButton(t *testing.T) {
 	mem := store.NewMem()
 	srv := New(Config{

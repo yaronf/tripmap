@@ -57,7 +57,7 @@ func New(cfg Config, st store.Store) *Server {
 
 // Handler returns the root handler.
 func (s *Server) Handler() http.Handler {
-	return s.mux
+	return requireOrigin(s.cfg.OriginSecret, s.mux)
 }
 
 func (s *Server) routes() {

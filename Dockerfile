@@ -1,5 +1,5 @@
 # Cross-compile friendly: build on host arch, emit linux/$TARGETARCH binary.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS build
 ARG TARGETOS=linux
 ARG TARGETARCH=arm64
 WORKDIR /src
@@ -10,6 +10,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w" -o /tripmapd ./cmd/tripmapd
 
 FROM gcr.io/distroless/static-debian12:nonroot
+# Lambda extension that forwards invocations to :8080. Inert outside Lambda.
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
 COPY --from=build /tripmapd /tripmapd
 # Real ACL (gitignored locally; must exist in build context for deploy).
 COPY config/users.csv /config/users.csv

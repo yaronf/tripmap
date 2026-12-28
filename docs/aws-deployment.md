@@ -5,7 +5,7 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 
 **Status:** Phase A–C live; durable URL + agent MCP on `https://tripmap.sheffer.org`; OpenAPI 0.3.2. Custom GPT Actions deprecated (see [runbook-mcp.md](runbook-mcp.md)).  
 **Current production (static):** GitHub Pages (`www.sheffer.org/tripmap/`).  
-**In-season compute:** EC2 `t4g.micro` (Docker) behind CloudFront (`tripmap-edge` → `tripmap-compute`). See [runbook-deploy-compute.md](runbook-deploy-compute.md).
+**Compute:** moving from EC2 `t4g.micro` to Lambda, which has no idle cost. See [runbook-lambda.md](runbook-lambda.md), including the migration steps. EC2 details below and in [runbook-deploy-compute.md](runbook-deploy-compute.md) apply until the move is finished.
 
 ---
 
@@ -16,7 +16,7 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 | Edge CDN | **CloudFront** for durable `tripmap.sheffer.org` only (`tripmap-edge`); **no WAF** in v1 |
 | S3 encryption | **SSE-S3** (default); no SSE-KMS |
 | Compute | **EC2 `t4g.micro` (arm64) + Docker** from private ECR; instance IAM role; secrets by ARN at process start |
-| Scale to zero | **No** — **seasonal** CloudFormation create/delete of `tripmap-compute` (keeps data + edge) |
+| Scale to zero | **Yes, on Lambda** ([runbook-lambda.md](runbook-lambda.md)). The EC2 setup relied on **seasonal** create/delete of `tripmap-compute` instead |
 | Infra as code | **CloudFormation** (two stacks). Agent maintains templates in-repo; you click Create/Delete stack (or one `aws cloudformation` command) |
 | Viewer access | **Capability URL** (unguessable token in path) |
 | Comments | Shared read/write for anyone with the URL; offline = read cache only |
@@ -360,8 +360,8 @@ Capability URL format: `https://tripmap.sheffer.org/t/{id}/{token}/` (token plai
 
 | State | Order of magnitude |
 |-------|--------------------|
-| **Off-season** (data only) | Cents–low $/mo |
-| **In season** (Express Mode) | ~$25–40/mo while stack exists |
+| **Lambda**, all year | Under $1/mo at December 2026 traffic (~15,000 requests/mo) |
+| **EC2** | ~$13/mo before tax while the stack exists, including $1.20 for Secrets Manager |
 | CloudFormation | Free |
 
 ---
