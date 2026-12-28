@@ -77,6 +77,11 @@ lodging_search:
   adults: 2
   rooms: 1
 
+# Optional: where the map opens before the current day loads. Omit it to open on
+# the area covering all stops plus a 5% margin; set it if, say, a home airport
+# stretches that area.
+# map_view: { lat: 52.2, lon: 5.3, zoom: 7 }   # zoom 1 (world) to 16 (streets)
+
 places:
   amsterdam:
     title: Amsterdam

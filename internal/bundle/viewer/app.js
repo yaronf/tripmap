@@ -506,7 +506,29 @@
     labels.addTo(state.map);
     L.control.scale({ metric: true, imperial: false, maxWidth: 200 }).addTo(state.map);
     state.layers.addTo(state.map);
-    state.map.setView([52.1, 5.1], 7);
+    showOpeningView();
+  }
+
+  /** Where the map opens before a day is drawn. The server stamps it on #map. */
+  function showOpeningView() {
+    const { openingView, openingBounds } = el.map.dataset;
+    if (openingView) {
+      const [lat, lon, zoom] = openingView.split(",").map(Number);
+      state.map.setView([lat, lon], zoom);
+      return;
+    }
+    if (openingBounds) {
+      const [south, west, north, east] = openingBounds.split(",").map(Number);
+      // 5% margin on each side so no stop sits at the edge.
+      const b = L.latLngBounds([south, west], [north, east]).pad(0.05);
+      const size = state.map.getSize();
+      // The pane has no size while a phone shows the list, so bounds cannot be
+      // fitted yet. fitMapToContent() comes back here if the map opens first.
+      if (size.x > 0 && size.y > 0) fitMapBounds(b);
+      else state.map.setView(b.getCenter(), 5);
+      return;
+    }
+    state.map.setView([20, 0], 2);
   }
 
   function formatDayDate(iso) {
@@ -902,7 +924,8 @@
         : state.layers.getLayers().length
           ? state.layers.getBounds()
           : null;
-    fitMapBounds(b);
+    if (b) fitMapBounds(b);
+    else showOpeningView();
   }
 
   /** Leaflet needs a real size after the map pane is shown (mobile List→Map). */

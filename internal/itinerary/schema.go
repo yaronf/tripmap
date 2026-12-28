@@ -59,6 +59,9 @@ func ValidateBasic(t Trip) error {
 	if len(t.Places) == 0 {
 		return fmt.Errorf("places catalog is required")
 	}
+	if err := validateMapView(t.MapView); err != nil {
+		return err
+	}
 	for id, p := range t.Places {
 		if id == "" {
 			return fmt.Errorf("place id must be non-empty")

@@ -22,6 +22,7 @@ type TripJSON struct {
 	Title       string    `json:"title"`
 	Description string    `json:"description,omitempty"`
 	Units       string    `json:"units"` // km | mi
+	MapView     *itinerary.MapView `json:"map_view,omitempty"`
 	Days        []DayJSON `json:"days"`
 }
 
@@ -90,6 +91,10 @@ func dayKind(d itinerary.Day) string {
 	}
 }
 
+func newTripJSON(t itinerary.Trip, id, units string) TripJSON {
+	return TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units, MapView: t.MapView}
+}
+
 // Build writes a PWA bundle for trip id into outDir.
 // inputDir is used to resolve relative photo paths (may be empty).
 func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, opts routebuild.RouteOptions) error {
@@ -111,7 +116,7 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	if units == "" {
 		units = "km"
 	}
-	tj := TripJSON{ID: id, Title: t.Trip, Description: t.Description, Units: units}
+	tj := newTripJSON(t, id, units)
 
 	for i, d := range t.Days {
 		dj, err := buildDayBundle(ctx, t, i, d, inputDir, outDir, opts, photoMap)
@@ -132,7 +137,7 @@ func Build(ctx context.Context, t itinerary.Trip, id, inputDir, outDir string, o
 	if err := copyViewerAssets(outDir); err != nil {
 		return fmt.Errorf("copy viewer: %w", err)
 	}
-	if err := writeViewerIndex(outDir, t); err != nil {
+	if err := writeViewerIndex(outDir, tj); err != nil {
 		return fmt.Errorf("viewer index: %w", err)
 	}
 
@@ -550,7 +555,7 @@ self.addEventListener("fetch", (e) => {
     })
   );
 });
-`, "tripmap-"+tj.ID+"-v45", string(list))
+`, "tripmap-"+tj.ID+"-v46", string(list))
 	return []byte(sw), nil
 }
 
@@ -562,13 +567,13 @@ func writeServiceWorker(outDir string, tj TripJSON) error {
 	return os.WriteFile(filepath.Join(outDir, "sw.js"), sw, 0644)
 }
 
-func writeViewerIndex(outDir string, t itinerary.Trip) error {
+func writeViewerIndex(outDir string, tj TripJSON) error {
 	path := filepath.Join(outDir, "index.html")
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	out, err := StampIndexHTML(b, t.Trip, t.Description)
+	out, err := StampIndexHTML(b, tj)
 	if err != nil {
 		return err
 	}

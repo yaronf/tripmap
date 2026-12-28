@@ -51,15 +51,15 @@ func shellContentType(rel string) string {
 	}
 }
 
-// StampIndexHTML injects per-trip <title> and Open Graph tags.
-func StampIndexHTML(raw []byte, pageTitle, desc string) ([]byte, error) {
-	pageTitle = strings.TrimSpace(pageTitle)
+// StampIndexHTML injects the trip's <title>, Open Graph tags and opening map view.
+func StampIndexHTML(raw []byte, tj TripJSON) ([]byte, error) {
+	pageTitle := strings.TrimSpace(tj.Title)
 	if pageTitle == "" {
 		pageTitle = "Trip"
 	} else if !strings.Contains(strings.ToLower(pageTitle), "itinerary") {
 		pageTitle = pageTitle + " Itinerary"
 	}
-	desc = strings.TrimSpace(desc)
+	desc := strings.TrimSpace(tj.Description)
 	if desc == "" {
 		desc = pageTitle
 	}
@@ -77,17 +77,18 @@ func StampIndexHTML(raw []byte, pageTitle, desc string) ([]byte, error) {
 	if out == string(raw) {
 		return nil, fmt.Errorf("viewer index.html missing <title>Trip</title> placeholder")
 	}
+	out, err := stampOpeningView(out, tj)
+	if err != nil {
+		return nil, err
+	}
 	return []byte(out), nil
 }
 
-// StampIndexFromTripJSON stamps index.html using trip.json title fields.
+// StampIndexFromTripJSON stamps index.html from the stored trip.json.
 func StampIndexFromTripJSON(raw, tripJSON []byte) ([]byte, error) {
-	var tj struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-	}
+	var tj TripJSON
 	if err := json.Unmarshal(tripJSON, &tj); err != nil {
 		return nil, err
 	}
-	return StampIndexHTML(raw, tj.Title, tj.Description)
+	return StampIndexHTML(raw, tj)
 }
