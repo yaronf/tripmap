@@ -209,7 +209,12 @@ type CreateTripRequest struct {
 	Yaml string `json:"yaml"`
 }
 
-// DayPatch Partial day body (prefer update_day for title/notes alone)
+// DayPatch Partial day body (prefer update_day for title/notes alone). Viewer pin
+// list bug: the list does not yet follow trip sequence. For a day with a
+// route of two or more points, the viewer shows the start pin (morning
+// lodging labeled Depart), then each later route pin except the last,
+// skipping type via, then appends every stops pin, then the last route
+// pin. via never appears as a pin.
 type DayPatch struct {
 	Ferry *bool `json:"ferry,omitempty"`
 	Hike  *bool `json:"hike,omitempty"`
@@ -278,7 +283,7 @@ type MutateResult struct {
 	Id            *string `json:"id,omitempty"`
 	SchemaVersion *int    `json:"schema_version,omitempty"`
 
-	// Settings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+	// Settings Settings in effect. clock, units, map_view and lodging_search are trip-level settings. getTrip settings shows those in effect; updateTripSettings changes them. lodging_search provider booking.com shows Find lodging on unbooked stays; reset lodging_search turns those links off. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
 	Settings  *TripSettings `json:"settings,omitempty"`
 	VersionId *string       `json:"version_id,omitempty"`
 
@@ -286,7 +291,12 @@ type MutateResult struct {
 	ViewerUrl *string `json:"viewer_url,omitempty"`
 }
 
-// PlaceBooking Confirmed lodging or flight on a catalog place. Required for the viewer to treat the stay as booked.
+// PlaceBooking Confirmed lodging or flight on a catalog place. Record kind lodging or
+// flight, plus name, address, check_in, check_out and nights when known.
+// check_in and check_out are YYYY-MM-DD or RFC3339; the viewer formats
+// the clock. The viewer treats a lodging stay as booked only when
+// booking.kind is lodging, and then hides the Find lodging link. Do not
+// record that confirmation only in notes.
 type PlaceBooking struct {
 	Address *string `json:"address,omitempty"`
 
@@ -344,8 +354,10 @@ type PlaceLogistics struct {
 // PlacePatch Partial place catalog upsert (top-level identity fields, optional PlaceInfo,
 // and optional booking). Creating a new place id requires title, lat, lon, and
 // type at the top level (server rejects creates that omit coordinates). Updating
-// an existing place may omit any of those fields. A confirmed stay or flight
-// goes in booking, not in notes.
+// an existing place may omit any of those fields. Place notes are
+// human-authored. Do not modify them unless the user explicitly asks. Put
+// enrichment in info. A confirmed stay or flight goes in booking, not in
+// notes.
 type PlacePatch struct {
 	// Booking Confirmed reservation; set null to clear. The viewer hides Find lodging only when this is set.
 	Booking *PlaceBooking `json:"booking,omitempty"`
@@ -412,7 +424,7 @@ type RemoveStop0 = interface{}
 // RemoveStop1 defines model for RemoveStop.1.
 type RemoveStop1 = interface{}
 
-// ReplaceDayRoutesRequest defines model for ReplaceDayRoutesRequest.
+// ReplaceDayRoutesRequest Use replaceDayRoutes for overnight/endpoint or full route changes, not upsert_stop.
 type ReplaceDayRoutesRequest struct {
 	// Days Day-number string keys (e.g. "7"). Each entry replaces that day's full route. Include title when the overnight/endpoint changes. Typically update day N and day N+1 together. On each route, mark start/end lodging as overnight so the viewer can label Depart.
 	Days map[string]struct {
@@ -457,7 +469,7 @@ type StopRef struct {
 	// Place Kebab-case place id from places
 	Place string `json:"place"`
 
-	// Type Day-local role for this stop on the route (overrides places.*.type). Travel day: first and last lodging = overnight (never via; never depart — the viewer shows Depart on the morning start). Mid road waypoints with no pin = via. Sights = attraction, viewpoint, trailhead, restaurant, etc. A sequenced visit needs a visible type on route; via plus the same visit only in stops shows the pin late.
+	// Type Day-local role for this stop on the route (overrides places.*.type). Travel day: first and last lodging = overnight (never via; never depart — the viewer shows Depart on the morning start). Mid road waypoints with no pin = via. Sights = attraction, viewpoint, trailhead, restaurant, etc. Until the viewer follows trip sequence, put every pin that should appear in travel order on route, in that order, with a visible type. Do not hide that visit as via and place the visit only in stops. Use stops only for a pin that may appear after the driving sequence and before the evening lodging.
 	Type *string `json:"type,omitempty"`
 }
 
@@ -494,7 +506,7 @@ type TripPatch struct {
 	UpsertStop *UpsertStop `json:"upsert_stop,omitempty"`
 }
 
-// TripSettings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+// TripSettings Settings in effect. clock, units, map_view and lodging_search are trip-level settings. getTrip settings shows those in effect; updateTripSettings changes them. lodging_search provider booking.com shows Find lodging on unbooked stays; reset lodging_search turns those links off. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
 type TripSettings struct {
 	Clock *TripSettingsClock `json:"clock,omitempty"`
 
@@ -543,7 +555,7 @@ type TripSummary struct {
 	Id            *string `json:"id,omitempty"`
 	SchemaVersion *int    `json:"schema_version,omitempty"`
 
-	// Settings Settings in effect. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
+	// Settings Settings in effect. clock, units, map_view and lodging_search are trip-level settings. getTrip settings shows those in effect; updateTripSettings changes them. lodging_search provider booking.com shows Find lodging on unbooked stays; reset lodging_search turns those links off. Write times and distances this way in replies and in any text you store. check_in/check_out stay RFC3339 and distance_km stays in km.
 	Settings  *TripSettings `json:"settings,omitempty"`
 	Start     *string       `json:"start,omitempty"`
 	Trip      *string       `json:"trip,omitempty"`

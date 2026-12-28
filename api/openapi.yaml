@@ -4,15 +4,30 @@ info:
   version: 0.5.0
   description: |
     Authenticated itinerary API (MCP tools + optional REST). Schema v2: places
-    catalog plus day route/stops as place refs. Notes are human-authored —
-    put enrichment in places.id.info, not notes (usage rule, not enforced).
+    catalog plus day route/stops as place refs. Day and stop notes are
+    human-authored. Do not modify them unless the user explicitly asks. Put
+    enrichment in places.id.info, not notes (usage rule, not enforced).
     A confirmed lodging or flight goes in places.id.booking, not in notes.
+    Record a confirmed stay or flight on the catalog place as booking: kind
+    lodging or flight, plus name, address, check_in, check_out and nights when
+    known. check_in and check_out are YYYY-MM-DD or RFC3339; the viewer formats
+    the clock. The viewer treats a lodging stay as booked only when
+    booking.kind is lodging, and then hides the Find lodging link.
     Use update_day to change a day's title/notes/hike/ferry when the user asks.
     Human viewers sign in with Google, then use /me/trips/{id}/ (no capability tokens).
-    Viewer pin order is not yet trip sequence: see getSchema pin_order and
-    pin_order_workaround. Until that is fixed, put sequenced visits on route
-    in travel order with a visible type; do not hide the visit as via and put
-    it only in stops.
+    Viewer pin list bug: the list does not yet follow trip sequence. For a day
+    with a route of two or more points, the viewer shows the start pin (morning
+    lodging labeled Depart), then each later route pin except the last,
+    skipping type via, then appends every stops pin, then the last route pin.
+    via never appears as a pin. A visit that exists only in stops, beside a
+    hidden via on the route, appears after later visible route pins.
+    Until the viewer follows trip sequence: put every pin that should appear
+    in travel order on route, in that order, with a visible type such as
+    trailhead, attraction, viewpoint, or restaurant. Do not hide that visit as
+    via and place the visit only in stops. Use via only for a road waypoint
+    with no pin. Use stops only for a pin that may appear after the driving
+    sequence and before the evening lodging. Reorder a day's route with
+    replaceDayRoutes.
 servers:
   - url: "{{BASE_URL}}"
 paths:
@@ -32,7 +47,7 @@ paths:
     get:
       operationId: getSchema
       summary: Itinerary schema and version
-      x-audiences: [mcp, chat]
+      x-audiences: [chat, http]
       security:
         - bearerAuth: []
       responses:
@@ -97,6 +112,9 @@ paths:
         For overnight/endpoint edits use getTripYAML with scope=full (source of
         truth) then replaceDayRoutes. Prefer getTripYAML over getTrip when you
         need stops; pass getTripYAML scope=day for the current-day neighborhood.
+        settings shows the clock, units, map view, and Find lodging options in
+        effect. Write times and distances that way in replies and in any text
+        you store.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -125,8 +143,10 @@ paths:
         places plus upsert_stop. Also remove_stop, swap_days (reorder whole days
         only — never overnight/endpoint), insert_day, delete_day. For overnight
         or day-endpoint or full route replacement, use replaceDayRoutes (not
-        upsert_stop or swap_days). Do not put enrichment in notes.
-        A confirmed stay or flight goes in places.<id>.booking, not in notes.
+        upsert_stop or swap_days). Day and stop notes are human-authored. Do
+        not modify them unless the user explicitly asks. Do not put enrichment
+        in notes. A confirmed stay or flight goes in places.<id>.booking, not
+        in notes.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -167,9 +187,15 @@ paths:
         Pass scope=day to get days day-1..day+1 plus only places referenced by
         those days. Pass scope=full (or omit scope on HTTP GET) for the entire
         itinerary.
-        Viewer pin order is not yet trip sequence; read getSchema pin_order
-        and pin_order_workaround before telling the user the list is already
-        in driving order.
+        Viewer pin list bug: the list does not yet follow trip sequence. For a
+        day with a route of two or more points, the viewer shows the start pin
+        (morning lodging labeled Depart), then each later route pin except the
+        last, skipping type via, then appends every stops pin, then the last
+        route pin. via never appears as a pin. A visit that exists only in
+        stops, beside a hidden via on the route, appears after later visible
+        route pins. Until the viewer follows trip sequence: put every pin that
+        should appear in travel order on route, in that order, with a visible
+        type. Do not hide that visit as via and place the visit only in stops.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -383,11 +409,13 @@ paths:
       summary: Change trip settings (clock, units, map view, Find lodging)
       description: |
         Changes only the settings you name; use only when the user asks.
+        clock, units, map_view and lodging_search are trip-level settings.
         Names in reset go back to the default: clock 24h; units from the
         country in the trip name (mi for US and UK, else km); map_view the
         area covering all stops; lodging_search off. To turn Find lodging on,
         set lodging_search.provider to booking.com. adults defaults to 2 and
-        rooms to 1. getTrip returns the settings in effect.
+        rooms to 1. getTrip settings shows those in effect. reset
+        lodging_search turns those links off.
       x-audiences: [mcp, chat]
       security:
         - bearerAuth: []
@@ -443,9 +471,13 @@ components:
     TripSettings:
       type: object
       description: >
-        Settings in effect. Write times and distances this way in replies and
-        in any text you store. check_in/check_out stay RFC3339 and distance_km
-        stays in km.
+        Settings in effect. clock, units, map_view and lodging_search are
+        trip-level settings. getTrip settings shows those in effect;
+        updateTripSettings changes them. lodging_search provider booking.com
+        shows Find lodging on unbooked stays; reset lodging_search turns those
+        links off. Write times and distances this way in replies and in any
+        text you store. check_in/check_out stay RFC3339 and distance_km stays
+        in km.
       properties:
         clock:
           type: string
@@ -645,8 +677,10 @@ components:
         Partial place catalog upsert (top-level identity fields, optional PlaceInfo,
         and optional booking). Creating a new place id requires title, lat, lon, and
         type at the top level (server rejects creates that omit coordinates). Updating
-        an existing place may omit any of those fields. A confirmed stay or flight
-        goes in booking, not in notes.
+        an existing place may omit any of those fields. Place notes are
+        human-authored. Do not modify them unless the user explicitly asks. Put
+        enrichment in info. A confirmed stay or flight goes in booking, not in
+        notes.
       properties:
         title:
           type: string
@@ -684,7 +718,13 @@ components:
     PlaceBooking:
       type: object
       additionalProperties: false
-      description: Confirmed lodging or flight on a catalog place. Required for the viewer to treat the stay as booked.
+      description: |
+        Confirmed lodging or flight on a catalog place. Record kind lodging or
+        flight, plus name, address, check_in, check_out and nights when known.
+        check_in and check_out are YYYY-MM-DD or RFC3339; the viewer formats
+        the clock. The viewer treats a lodging stay as booked only when
+        booking.kind is lodging, and then hides the Find lodging link. Do not
+        record that confirmation only in notes.
       required: [kind]
       properties:
         kind:
@@ -712,7 +752,13 @@ components:
     DayPatch:
       type: object
       additionalProperties: false
-      description: Partial day body (prefer update_day for title/notes alone)
+      description: |
+        Partial day body (prefer update_day for title/notes alone). Viewer pin
+        list bug: the list does not yet follow trip sequence. For a day with a
+        route of two or more points, the viewer shows the start pin (morning
+        lodging labeled Depart), then each later route pin except the last,
+        skipping type via, then appends every stops pin, then the last route
+        pin. via never appears as a pin.
       properties:
         title:
           type: string
@@ -927,8 +973,11 @@ components:
             Travel day: first and last lodging = overnight (never via; never
             depart — the viewer shows Depart on the morning start). Mid road
             waypoints with no pin = via. Sights = attraction, viewpoint,
-            trailhead, restaurant, etc. A sequenced visit needs a visible type
-            on route; via plus the same visit only in stops shows the pin late.
+            trailhead, restaurant, etc. Until the viewer follows trip sequence,
+            put every pin that should appear in travel order on route, in that
+            order, with a visible type. Do not hide that visit as via and place
+            the visit only in stops. Use stops only for a pin that may appear
+            after the driving sequence and before the evening lodging.
         notes:
           type: string
         maps_url:
@@ -988,6 +1037,9 @@ components:
       additionalProperties: false
       required:
         - days
+      description: >
+        Use replaceDayRoutes for overnight/endpoint or full route changes, not
+        upsert_stop.
       properties:
         places:
           type: object

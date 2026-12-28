@@ -25,8 +25,8 @@ import (
 
 // Same instruction text as ADK experiment / tripmapd MCP instructions
 // (with <id> not {id} — harmless for Eino, keeps prompt parity).
-const mcpServerInstructions = "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
-	"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
+const mcpServerInstructions = "tripmap agent API as MCP tools. JSON request bodies are the body argument. Prefer patchTrip body with update_day or places.<id>.info; " +
+	"do not put enrichment in notes unless the user asks. listTrips then getTrip before edits. " +
 	"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
 	"Human viewers sign in with Google, then use /me/trips/<id>/."
 

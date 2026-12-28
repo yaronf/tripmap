@@ -32,8 +32,8 @@ import (
 // Copied from tripmapd MCP handler instructions (internal/httpserver/server.go),
 // with one ADK-only tweak: /me/trips/{id}/ → /me/trips/<id>/ so ADK does not
 // treat {id} as a missing session-state placeholder (see instructionutil).
-const mcpServerInstructions = "tripmap agent API as MCP tools. Prefer patchTrip with update_day or places.<id>.info; " +
-	"do not put enrichment in notes unless the user asks. listTrips then getTrip/getSchema before edits. " +
+const mcpServerInstructions = "tripmap agent API as MCP tools. JSON request bodies are the body argument. Prefer patchTrip body with update_day or places.<id>.info; " +
+	"do not put enrichment in notes unless the user asks. listTrips then getTrip before edits. " +
 	"Use listVersions + getVersion to inspect history; restoreVersion only when the user asks to revert. " +
 	"Human viewers sign in with Google, then use /me/trips/<id>/."
 

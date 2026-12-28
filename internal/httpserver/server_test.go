@@ -143,6 +143,37 @@ func TestMCPListTripsTool(t *testing.T) {
 	if !strings.Contains(list, `"name":"listTrips"`) {
 		t.Fatalf("tools/list: %s", list)
 	}
+	if strings.Contains(list, `"name":"getSchema"`) {
+		t.Fatalf("MCP tools/list includes getSchema: %s", list)
+	}
+	var listed struct {
+		Result struct {
+			Tools []struct {
+				Name        string         `json:"name"`
+				InputSchema map[string]any `json:"inputSchema"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(list), &listed); err != nil {
+		t.Fatalf("tools/list json: %v body=%s", err, list)
+	}
+	if len(listed.Result.Tools) != 11 {
+		t.Fatalf("tools/list count = %d, want 11", len(listed.Result.Tools))
+	}
+	var patchSchema map[string]any
+	for _, tool := range listed.Result.Tools {
+		if tool.Name == "patchTrip" {
+			patchSchema = tool.InputSchema
+		}
+	}
+	props, _ := patchSchema["properties"].(map[string]any)
+	if _, ok := props["update_day"]; ok {
+		t.Fatalf("patchTrip flattened body fields: %#v", patchSchema)
+	}
+	body, _ := props["body"].(map[string]any)
+	if body == nil || body["additionalProperties"] != false {
+		t.Fatalf("patchTrip body schema = %#v", body)
+	}
 	call := mcpCall(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"listTrips","arguments":{}}}`)
 	if !strings.Contains(call, "holland") {
 		t.Fatalf("listTrips: %s", call)
@@ -291,7 +322,7 @@ func TestCreatePutGetIdempotentPatch(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	rec = httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "getSchema schemas.DayPatch") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "schema DayPatch") {
 		t.Fatalf("unknown day field: status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	req = authReq(http.MethodGet, "/api/agent/trips/smoke-trip/yaml", "secret", nil)

@@ -1,7 +1,7 @@
 //go:build ignore
 
-// filter_codegen drops operations whose x-audiences omit "mcp" so oapi-codegen
-// does not invent HTTP ServerInterface methods for non-MCP ops.
+// filter_codegen drops operations whose x-audiences omit both "mcp" and "http"
+// so oapi-codegen does not invent HTTP ServerInterface methods for chat-only ops.
 package main
 
 import (
@@ -62,7 +62,7 @@ func dropForCodegen(op map[string]any) bool {
 		return false // unannotated → keep for HTTP/MCP
 	}
 	for _, a := range asStrings(raw) {
-		if a == "mcp" {
+		if a == "mcp" || a == "http" {
 			return false
 		}
 	}

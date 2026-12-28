@@ -411,7 +411,7 @@ func decodeJSONStrict(raw json.RawMessage, dest any, schemaName string, allowed 
 	if err := dec.Decode(dest); err != nil {
 		msg := err.Error()
 		if strings.Contains(msg, "unknown field") && len(allowed) > 0 {
-			return fmt.Errorf("%s: %w (allowed: %s; see getSchema schemas.%s)", schemaName, err, strings.Join(allowed, ", "), schemaName)
+			return fmt.Errorf("%s: %w (allowed: %s; schema %s)", schemaName, err, strings.Join(allowed, ", "), schemaName)
 		}
 		return fmt.Errorf("%s: %w", schemaName, err)
 	}

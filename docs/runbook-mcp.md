@@ -54,7 +54,7 @@ For **CLI inside WSL**: `set -a && source .env && set +a` (already defines `AGEN
 
 ### Smoke in ChatGPT Agent
 
-Ask “List my tripmap trips.” — expect a `listTrips` tool call. Server `instructions` steer toward `patchTrip` / `update_day` and `places.<id>.info` (not stuffing enrichment into notes).
+Ask “List my tripmap trips.” — expect a `listTrips` tool call. Server `instructions` steer toward `patchTrip` body `update_day` and `places.<id>.info` (not stuffing enrichment into notes). `getSchema` is not an MCP tool.
 
 ## Cursor (optional)
 
@@ -91,7 +91,7 @@ curl -fsS -X POST "https://tripmap.sheffer.org/mcp" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 ```
 
-From ChatGPT Agent after connect: “List trips” → `listTrips`; then a small `patchTrip` with `update_day` on a throwaway field if you want a write smoke.
+From ChatGPT Agent after connect: “List trips” → `listTrips`; then a small `patchTrip` whose `body` sets `update_day` on a throwaway field if you want a write smoke.
 
 ## Implementation notes
 

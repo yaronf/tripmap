@@ -28,7 +28,7 @@ var (
 )
 
 // ValidateRequest rejects a JSON body that does not match the named OpenAPI schema.
-// The error names the schema so the caller can look it up with getSchema.
+// The error names the OpenAPI schema that rejected the body.
 func ValidateRequest(schemaName string, body []byte) error {
 	resolved, err := requestSchema(schemaName)
 	if err != nil {
@@ -64,7 +64,7 @@ func schemaFailure(schemaName string, err error) error {
 			ref = name
 		}
 	}
-	return fmt.Errorf("%s: %s (see getSchema schemas.%s)", schemaName, leaf.Error(), ref)
+	return fmt.Errorf("%s: %s (schema %s)", schemaName, leaf.Error(), ref)
 }
 
 func requestSchema(schemaName string) (*jsonschema.Resolved, error) {

@@ -35,7 +35,7 @@ func TestValidateRequestRejectsPatchShapes(t *testing.T) {
 		want   string
 	}{
 		{SchemaTripPatch, `{}`, "TripPatch"},
-		{SchemaTripPatch, `{"update_day":{"day":1,"title":"X"},"not_a_real_op":true}`, "getSchema schemas.TripPatch"},
+		{SchemaTripPatch, `{"update_day":{"day":1,"title":"X"},"not_a_real_op":true}`, "schema TripPatch"},
 		{SchemaTripPatch, `{"days":{"1":{"title":"Y","surprise":1}}}`, "DayPatch"},
 		{SchemaTripPatch, `{"days":{"01":{"title":"Y"}}}`, "TripPatch"},
 		{SchemaTripPatch, `{"places":{"a":{"lat":999}}}`, "PlacePatch"},
