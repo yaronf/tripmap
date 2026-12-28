@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"crypto/subtle"
 	"net/http"
 )
@@ -22,6 +23,10 @@ func requireOrigin(secret string, next http.Handler) http.Handler {
 			return
 		}
 		r.Header.Del(originSecretHeader)
-		next.ServeHTTP(w, r)
+		// The Lambda adapter connects over loopback with a public Host, which the
+		// MCP SDK rejects as DNS rebinding. The secret already proves the request
+		// came through CloudFront, so hide the loopback address from it.
+		ctx := context.WithValue(r.Context(), http.LocalAddrContextKey, nil)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
