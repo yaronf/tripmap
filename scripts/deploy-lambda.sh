@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build/push tripmapd and deploy it to Lambda (stack tripmap-lambda).
-# Does not change CloudFront; see scripts/switch-origin.sh.
+# Does not change CloudFront; see scripts/edge.sh.
 #
 #   ./scripts/deploy-lambda.sh
 #   ./scripts/deploy-lambda.sh --tag existing-tag   # redeploy or roll back, no build
@@ -54,5 +54,5 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --template-file infra/lambda.yaml --capabilities CAPABILITY_NAMED_IAM \
   --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"
 
-./scripts/switch-origin.sh check
+./scripts/edge.sh check
 echo "DONE tag=$TAG"

@@ -22,7 +22,7 @@ Paths relative to your public base URL (`PUBLIC_BASE_URL`):
 
 - MCP setup: [docs/runbook-mcp.md](docs/runbook-mcp.md) (ChatGPT Agent)
 - ADK Go MCP experiment (candidate agent): [docs/adk-go-mcp-experiment.md](docs/adk-go-mcp-experiment.md) · [`experiments/adk-mcp/`](experiments/adk-mcp/)
-- Seasonal AWS deploy / undeploy: [docs/runbook-deploy-compute.md](docs/runbook-deploy-compute.md), [docs/runbook-undeploy-compute.md](docs/runbook-undeploy-compute.md)
+- AWS deploy (Lambda): [docs/runbook-lambda.md](docs/runbook-lambda.md)
 - Architecture: [docs/aws-deployment.md](docs/aws-deployment.md)
 
 
@@ -154,7 +154,7 @@ For My Maps, generate with `--mymaps` (flatten + simplify).
 
 ## Hosted daemon (`tripmapd`)
 
-`cmd/tripmapd` serves viewers, agent API, MCP ([mcpopenapi](https://github.com/yaronf/mcpopenapi)), and bundle regeneration against S3. In season it runs on ECS Express Mode behind CloudFront; off season delete compute to stop ALB/Fargate charges (data stays in S3).
+`cmd/tripmapd` serves viewers, agent API, MCP ([mcpopenapi](https://github.com/yaronf/mcpopenapi)), and bundle regeneration against S3. It runs on AWS Lambda behind CloudFront, with no idle compute cost.
 
 ## Tests
 

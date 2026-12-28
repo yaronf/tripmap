@@ -5,7 +5,9 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 
 **Status:** Phase A–C live; durable URL + agent MCP on `https://tripmap.sheffer.org`; OpenAPI 0.3.2. Custom GPT Actions deprecated (see [runbook-mcp.md](runbook-mcp.md)).  
 **Current production (static):** GitHub Pages (`www.sheffer.org/tripmap/`).  
-**Compute:** moving from EC2 `t4g.micro` to Lambda, which has no idle cost. See [runbook-lambda.md](runbook-lambda.md), including the migration steps. EC2 details below and in [runbook-deploy-compute.md](runbook-deploy-compute.md) apply until the move is finished.
+**Compute:** Lambda, all year. See [runbook-lambda.md](runbook-lambda.md).
+
+> **This plan predates Lambda.** The locked decisions below are current. Later sections still describe the EC2 and ECS designs, seasonal create/delete and Secrets Manager; treat those as history.
 
 ---
 
@@ -15,8 +17,8 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 |-------|----------|
 | Edge CDN | **CloudFront** for durable `tripmap.sheffer.org` only (`tripmap-edge`); **no WAF** in v1 |
 | S3 encryption | **SSE-S3** (default); no SSE-KMS |
-| Compute | **EC2 `t4g.micro` (arm64) + Docker** from private ECR; instance IAM role; secrets by ARN at process start |
-| Scale to zero | **Yes, on Lambda** ([runbook-lambda.md](runbook-lambda.md)). The EC2 setup relied on **seasonal** create/delete of `tripmap-compute` instead |
+| Compute | **Lambda** (arm64 container image from private ECR) behind CloudFront; secrets from Parameter Store at process start |
+| Scale to zero | **Yes**; no seasonal create/delete |
 | Infra as code | **CloudFormation** (two stacks). Agent maintains templates in-repo; you click Create/Delete stack (or one `aws cloudformation` command) |
 | Viewer access | **Capability URL** (unguessable token in path) |
 | Comments | Shared read/write for anyone with the URL; offline = read cache only |
@@ -30,7 +32,7 @@ Companion: [itinerary-display-viewer.md](itinerary-display-viewer.md) (product/a
 | Schema evolution | **`schema_version`** in YAML |
 | Itinerary YAML | S3 (`tripmap-data`); not mirrored in git |
 | Region | **All tripmap resources in `eu-central-1` (Frankfurt)**. CLI default may stay `il-central-1`; always `--region eu-central-1` for tripmap |
-| Public hostname | **`https://tripmap.sheffer.org`** via CloudFront (`tripmap-edge`) → EC2 origin (`tripmap-origin.sheffer.org` or EIP, HTTP :80). Static Pages remains `www.sheffer.org/tripmap/`. |
+| Public hostname | **`https://tripmap.sheffer.org`** via CloudFront (`tripmap-edge`) → Lambda function URL. Static Pages remains `www.sheffer.org/tripmap/`. |
 
 ---
 
@@ -303,8 +305,8 @@ BASE_URL="https://tripmap.sheffer.org" TOKEN="$AGENT_BEARER_TOKEN" ./scripts/smo
 
 ### M9 — Runbooks (in-repo)
 
-- [x] [`docs/runbook-deploy-compute.md`](runbook-deploy-compute.md) — create/update + GPT URL checklist
-- [x] [`docs/runbook-undeploy-compute.md`](runbook-undeploy-compute.md) — delete stack + “links offline until next season”
+- [x] `docs/runbook-deploy-compute.md` (removed) — create/update + GPT URL checklist
+- [x] `docs/runbook-undeploy-compute.md` (removed) — delete stack + “links offline until next season”
 
 ---
 
@@ -334,7 +336,7 @@ Capability URL format: `https://tripmap.sheffer.org/t/{id}/{token}/` (token plai
 - [x] Runbooks M9; optional `workflow_dispatch` deploy/destroy still open
 - [ ] Cursor skill
 - [x] Durable public URL: `tripmap.sheffer.org` + `infra/edge.yaml` (CloudFront)
-- [x] Faster deploys: Express canary bake tweak (~3 min rolls); ops in [`runbook-deploy-compute.md`](runbook-deploy-compute.md) §2b; history in [`plan-fast-app-deploys.md`](plan-fast-app-deploys.md)
+- [x] Faster deploys: Express canary bake tweak (~3 min rolls); ops in `runbook-deploy-compute.md` (removed) §2b; history in [`plan-fast-app-deploys.md`](plan-fast-app-deploys.md)
 
 ### Phase E — Hardening
 
@@ -361,7 +363,7 @@ Capability URL format: `https://tripmap.sheffer.org/t/{id}/{token}/` (token plai
 | State | Order of magnitude |
 |-------|--------------------|
 | **Lambda**, all year | Under $1/mo at December 2026 traffic (~15,000 requests/mo) |
-| **EC2** | ~$13/mo before tax while the stack exists, including $1.20 for Secrets Manager |
+| **EC2** (until 2026-12-28) | ~$13/mo before tax, including $1.20 for Secrets Manager |
 | CloudFormation | Free |
 
 ---

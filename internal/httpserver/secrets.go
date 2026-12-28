@@ -11,19 +11,11 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 )
 
-// secretGetter fetches a secret string by ID (Secrets Manager ARN or name, or
-// Parameter Store name). Tests inject a fake; production uses the AWS SDK.
-type secretGetter func(ctx context.Context, secretID string) (string, error)
-
-// Overridden in tests.
-var (
-	secretsFromAWS secretGetter = fetchSecretString
-	paramsFromAWS  secretGetter = fetchParameterString
-)
+// paramFromAWS fetches a decrypted Parameter Store value by name. Overridden in tests.
+var paramFromAWS = fetchParameterString
 
 // awsConfig is shared so startup secret reads reuse credentials and connections.
 var awsConfig = sync.OnceValues(func() (aws.Config, error) {
@@ -34,23 +26,6 @@ var awsConfig = sync.OnceValues(func() (aws.Config, error) {
 	}
 	return cfg, nil
 })
-
-func fetchSecretString(ctx context.Context, secretID string) (string, error) {
-	cfg, err := awsConfig()
-	if err != nil {
-		return "", err
-	}
-	out, err := secretsmanager.NewFromConfig(cfg).GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{
-		SecretId: aws.String(secretID),
-	})
-	if err != nil {
-		return "", err
-	}
-	if out.SecretString == nil {
-		return "", fmt.Errorf("secret %s has no SecretString", secretID)
-	}
-	return *out.SecretString, nil
-}
 
 func fetchParameterString(ctx context.Context, name string) (string, error) {
 	cfg, err := awsConfig()
@@ -70,24 +45,19 @@ func fetchParameterString(ctx context.Context, name string) (string, error) {
 	return *out.Parameter.Value, nil
 }
 
-// secretString reads <prefix>_SSM_PARAM (Parameter Store name) or, failing
-// that, <prefix>_SECRET_ARN (Secrets Manager). It returns "" when neither is
-// set, and an error when a configured secret cannot be read.
+// secretString reads the Parameter Store value named by <prefix>_SSM_PARAM. It
+// returns "" when that is unset, and an error when the value cannot be read.
 func secretString(prefix string) (string, error) {
-	get, env := paramsFromAWS, prefix+"_SSM_PARAM"
-	id := strings.TrimSpace(os.Getenv(env))
-	if id == "" {
-		get, env = secretsFromAWS, prefix+"_SECRET_ARN"
-		id = strings.TrimSpace(os.Getenv(env))
-	}
-	if id == "" {
+	env := prefix + "_SSM_PARAM"
+	name := strings.TrimSpace(os.Getenv(env))
+	if name == "" {
 		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	raw, err := get(ctx, id)
+	raw, err := paramFromAWS(ctx, name)
 	if err != nil {
-		return "", fmt.Errorf("%s (%s): %w", env, id, err)
+		return "", fmt.Errorf("%s (%s): %w", env, name, err)
 	}
 	return raw, nil
 }

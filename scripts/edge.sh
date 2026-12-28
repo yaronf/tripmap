@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Choose what CloudFront (tripmap.sheffer.org) sends requests to.
+# CloudFront (tripmap.sheffer.org) in front of the Lambda function URL.
 #
-#   ./scripts/switch-origin.sh check    # test Lambda directly; changes nothing
-#   ./scripts/switch-origin.sh lambda   # check, then switch CloudFront to Lambda
-#   ./scripts/switch-origin.sh ec2      # switch back to EC2
+#   ./scripts/edge.sh check    # test Lambda directly; changes nothing
+#   ./scripts/edge.sh deploy   # check, then deploy infra/edge.yaml
+#
+# Deploy after editing infra/edge.yaml, rotating the origin secret, or
+# recreating the tripmap-lambda stack (its URL changes).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 export AWS_REGION="${REGION:-eu-central-1}" AWS_DEFAULT_REGION="${REGION:-eu-central-1}"
-EC2_ORIGIN="${EC2_ORIGIN:-tripmap-origin.sheffer.org}"
 umask 077
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -37,26 +38,17 @@ check_lambda() {
   echo "ok $host: healthy, and rejects direct requests"
 }
 
-deploy_edge() { # params-json-file
-  aws cloudformation deploy --stack-name tripmap-edge --template-file infra/edge.yaml \
-    --no-fail-on-empty-changeset --parameter-overrides "file://$1"
-  curl -fsS -m 30 https://tripmap.sheffer.org/health | jq -e '.status == "ok"' >/dev/null
-  echo "ok https://tripmap.sheffer.org/health"
-}
-
 case "${1:-}" in
   check) check_lambda ;;
-  lambda)
+  deploy)
     check_lambda
     # Pipe into jq: the Snap build cannot open files in /tmp.
     cat "$TMP/secret" | jq -Rs --arg host "$(lambda_host)" \
-      '["OriginDomainName=" + $host, "OriginProtocol=https-only", "OriginSecret=" + .]' >"$TMP/params.json"
-    deploy_edge "$TMP/params.json"
+      '["OriginDomainName=" + $host, "OriginSecret=" + .]' >"$TMP/params.json"
+    aws cloudformation deploy --stack-name tripmap-edge --template-file infra/edge.yaml \
+      --no-fail-on-empty-changeset --parameter-overrides "file://$TMP/params.json"
+    curl -fsS -m 30 https://tripmap.sheffer.org/health | jq -e '.status == "ok"' >/dev/null
+    echo "ok https://tripmap.sheffer.org/health"
     ;;
-  ec2)
-    jq -n --arg host "$EC2_ORIGIN" \
-      '["OriginDomainName=" + $host, "OriginProtocol=http-only", "OriginSecret="]' >"$TMP/params.json"
-    deploy_edge "$TMP/params.json"
-    ;;
-  *) echo "usage: $0 check|lambda|ec2" >&2; exit 2 ;;
+  *) echo "usage: $0 check|deploy" >&2; exit 2 ;;
 esac

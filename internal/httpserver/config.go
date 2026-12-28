@@ -172,7 +172,7 @@ func resolveAgentToken() (string, error) {
 		return "", err
 	}
 	if raw == "" {
-		return "", fmt.Errorf("set AGENT_BEARER_TOKEN, AGENT_BEARER_SECRET_JSON, AGENT_BEARER_SSM_PARAM, or AGENT_BEARER_SECRET_ARN")
+		return "", fmt.Errorf("set AGENT_BEARER_TOKEN, AGENT_BEARER_SECRET_JSON, or AGENT_BEARER_SSM_PARAM")
 	}
 	t, err := jsonField(raw, "token")
 	if err != nil {

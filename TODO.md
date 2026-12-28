@@ -54,8 +54,8 @@ See [docs/itinerary-display-viewer.md](docs/itinerary-display-viewer.md) (archit
 - [ ] Geocoding
 
 ### AWS / hosting
-- [x] Durable public URL: `https://tripmap.sheffer.org` (CloudFront `tripmap-edge` → EC2 origin). See [docs/aws-deployment.md](docs/aws-deployment.md).
-- [x] EC2 compute cutover: Phase B admin `tripmap-deploy-iam`, Phase C EC2 + edge HTTP, Phase D ECS IAM cleanup. See [runbook-ec2-cleanup.md](docs/runbook-ec2-cleanup.md).
+- [x] Durable public URL: `https://tripmap.sheffer.org` (CloudFront `tripmap-edge` → Lambda). See [docs/aws-deployment.md](docs/aws-deployment.md).
+- [x] EC2 compute cutover: Phase B admin `tripmap-deploy-iam`, Phase C EC2 + edge HTTP, Phase D ECS IAM cleanup. Replaced by Lambda on 2026-12-28: [runbook-lambda.md](docs/runbook-lambda.md).
 - [x] Hellō sign-in for human viewers (`/auth/hello/*`, Client ID on compute). Signed-in home lists itineraries at `/me/trips/{id}/`. Allowlist: `config/users.csv` (see `users.example.csv`).
 - [x] Remove capability-token sharing (`/t/{id}/{token}/`); Hellō `/me/trips/{id}/` is the viewer path.
 - [x] Remove `itineraries/` from the git repo (live SoT is S3; no history rewrite). Local copies stay gitignored under `itineraries/` if needed.

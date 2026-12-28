@@ -8,7 +8,7 @@ Hellō-signed-in viewers with `chat=yes` in `config/users.csv` get an **Ask** pa
 2. **OpenAI:** set `OPENAI_API_KEY` or `OPENAI_SECRET_JSON` (`{"api_key":"sk-..."}`). Optional `OPENAI_MODEL` (default `gpt-6.1-terra`). Hosted `web_search` uses the same key (OpenAI bills search separately).
 3. Without a key, chat dark-ships: `/auth/me` → `chat_enabled: false`, `POST …/api/chat` → 503.
 
-Deploy: compute injects `OPENAI_SECRET_JSON` from Secrets Manager `tripmap/openai` and sets `OPENAI_MODEL=gpt-6.1-terra`. Bake `users.csv` with chat ACL into the image (same as Hellō allowlist).
+Deploy: `tripmapd` reads the key from Parameter Store `/tripmap/secrets/openai`, and `infra/lambda.yaml` sets `OPENAI_MODEL=gpt-6.1-terra`. Bake `users.csv` with chat ACL into the image (same as Hellō allowlist).
 
 ## Local smoke
 

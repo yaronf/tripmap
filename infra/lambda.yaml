@@ -2,8 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   tripmap serverless compute (eu-central-1): tripmapd container image on Lambda
   with a streaming function URL behind CloudFront (tripmap-edge). No idle cost.
-  Requires tripmap-data and tripmap-edge exports, and Parameter Store secrets
-  created by scripts/migrate-secrets-to-ssm.sh.
+  Requires tripmap-data and tripmap-edge exports, and the Parameter Store
+  secrets listed in docs/runbook-lambda.md.
 
 Parameters:
   ProjectName:
@@ -178,5 +178,5 @@ Outputs:
   FunctionName:
     Value: !Ref Function
   OriginHost:
-    Description: CloudFront origin hostname (scripts/switch-origin.sh lambda)
+    Description: CloudFront origin hostname (scripts/edge.sh)
     Value: !Select [2, !Split ["/", !GetAtt FunctionUrl.FunctionUrl]]

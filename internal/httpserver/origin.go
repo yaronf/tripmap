@@ -11,7 +11,7 @@ import (
 const originSecretHeader = "X-Tripmap-Origin-Secret"
 
 // requireOrigin rejects requests that did not come through CloudFront. An empty
-// secret disables the check (local dev, and EC2, where the security group does it).
+// secret disables the check (local dev only; LoadConfig requires it on Lambda).
 func requireOrigin(secret string, next http.Handler) http.Handler {
 	if secret == "" {
 		return next

@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Least-privilege IAM for Cursor / day-to-day tripmap deploys. Primary
-  policy tripmap-deploy plus tripmap-deploy-compute (EC2/SSM). Cannot
-  administer the account or delete tripmap-data.
+  policy tripmap-deploy plus tripmap-deploy-lambda. Cannot administer the
+  account, delete tripmap-data or read app secrets.
 
 Parameters:
   ProjectName:
@@ -44,7 +44,7 @@ Resources:
               - ecr:UploadLayerPart
             Resource: !Sub "arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/${ProjectName}d"
 
-          - Sid: CloudFormationCompute
+          - Sid: CloudFormationEdge
             Effect: Allow
             Action:
               - cloudformation:CreateChangeSet
@@ -63,8 +63,6 @@ Resources:
               - cloudformation:ListStackResources
               - cloudformation:UpdateStack
             Resource:
-              - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ProjectName}-compute/*"
-              - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ProjectName}-compute"
               - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ProjectName}-edge/*"
               - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ProjectName}-edge"
 
@@ -127,7 +125,7 @@ Resources:
               - s3:DeleteObject
             Resource: !Sub "arn:aws:s3:::${ProjectName}-comments-${AWS::AccountId}-${AWS::Region}/*"
 
-          # Container stdout lands in Express/ECS log groups
+          # Container stdout lands in /aws/lambda/tripmap-app
           - Sid: CloudWatchLogsRead
             Effect: Allow
             Action:
@@ -140,128 +138,8 @@ Resources:
               - logs:StopQuery
             Resource: "*"
 
-  # EC2 compute permissions (separate managed policy — IAM 6KB PolicySize quota).
-  DeployPolicyCompute:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      ManagedPolicyName: !Sub "${ProjectName}-deploy-compute"
-      Description: EC2/SSM/IAM for tripmap-ec2 stack resources
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Sid: PassEC2Roles
-            Effect: Allow
-            Action: iam:PassRole
-            Resource:
-              - !Sub "arn:aws:iam::${AWS::AccountId}:role/${ProjectName}-ec2"
-              - !Sub "arn:aws:iam::${AWS::AccountId}:role/${ProjectName}-ec2-*"
-            Condition:
-              StringEquals:
-                iam:PassedToService:
-                  - ec2.amazonaws.com
-                  - lambda.amazonaws.com
-                  - cloudformation.amazonaws.com
-          - Sid: ManageEC2Roles
-            Effect: Allow
-            Action:
-              - iam:GetRole
-              - iam:CreateRole
-              - iam:DeleteRole
-              - iam:UpdateRole
-              - iam:PutRolePolicy
-              - iam:DeleteRolePolicy
-              - iam:AttachRolePolicy
-              - iam:DetachRolePolicy
-              - iam:TagRole
-              - iam:UntagRole
-              - iam:ListRolePolicies
-              - iam:GetRolePolicy
-              - iam:ListAttachedRolePolicies
-              - iam:CreateInstanceProfile
-              - iam:DeleteInstanceProfile
-              - iam:AddRoleToInstanceProfile
-              - iam:RemoveRoleFromInstanceProfile
-              - iam:GetInstanceProfile
-              - iam:TagInstanceProfile
-            Resource:
-              - !Sub "arn:aws:iam::${AWS::AccountId}:role/${ProjectName}-ec2"
-              - !Sub "arn:aws:iam::${AWS::AccountId}:role/${ProjectName}-ec2-*"
-              - !Sub "arn:aws:iam::${AWS::AccountId}:instance-profile/${ProjectName}-ec2"
-          - Sid: EC2
-            Effect: Allow
-            Action:
-              - ec2:RunInstances
-              - ec2:TerminateInstances
-              - ec2:StopInstances
-              - ec2:StartInstances
-              - ec2:RebootInstances
-              - ec2:Describe*
-              - ec2:CreateTags
-              - ec2:DeleteTags
-              - ec2:CreateSecurityGroup
-              - ec2:DeleteSecurityGroup
-              - ec2:AuthorizeSecurityGroupIngress
-              - ec2:AuthorizeSecurityGroupEgress
-              - ec2:RevokeSecurityGroupIngress
-              - ec2:RevokeSecurityGroupEgress
-              - ec2:AllocateAddress
-              - ec2:ReleaseAddress
-              - ec2:AssociateAddress
-              - ec2:DisassociateAddress
-              - ec2:ModifyInstanceAttribute
-              - ec2:ReplaceIamInstanceProfileAssociation
-              - ec2:AssociateIamInstanceProfile
-              - ec2:DisassociateIamInstanceProfile
-              - ec2:GetManagedPrefixListEntries
-              - ec2:CreateLaunchTemplate
-              - ec2:CreateLaunchTemplateVersion
-              - ec2:DeleteLaunchTemplate
-              - ec2:DeleteLaunchTemplateVersions
-              - ec2:ModifyLaunchTemplate
-              - ec2:GetLaunchTemplateData
-            Resource: "*"
-          - Sid: SSM
-            Effect: Allow
-            Action:
-              - ssm:SendCommand
-              - ssm:GetCommandInvocation
-              - ssm:ListCommandInvocations
-              - ssm:DescribeInstanceInformation
-              - ssm:GetParameter
-              - ssm:PutParameter
-              - ssm:DeleteParameter
-              - ssm:AddTagsToResource
-              - ssm:RemoveTagsFromResource
-              - ssm:ListTagsForResource
-            Resource: "*"
-          - Sid: LambdaEvents
-            Effect: Allow
-            Action:
-              - lambda:CreateFunction
-              - lambda:DeleteFunction
-              - lambda:GetFunction
-              - lambda:GetFunctionConfiguration
-              - lambda:UpdateFunctionCode
-              - lambda:UpdateFunctionConfiguration
-              - lambda:AddPermission
-              - lambda:RemovePermission
-              - lambda:ListTags
-              - lambda:TagResource
-              - lambda:UntagResource
-              - lambda:InvokeFunction
-              - events:PutRule
-              - events:DeleteRule
-              - events:DescribeRule
-              - events:PutTargets
-              - events:RemoveTargets
-              - events:TagResource
-              - events:UntagResource
-              - events:ListTagsForResource
-            Resource:
-              - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ProjectName}-ec2-*"
-              - !Sub "arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/${ProjectName}-ec2-*"
-
-  # Serverless compute (infra/lambda.yaml). Attached to the group here.
+  # Serverless compute (infra/lambda.yaml). Attached to the group here. Kept
+  # separate because of the 6 KB managed policy limit.
   DeployPolicyLambda:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -316,8 +194,12 @@ Resources:
             Condition:
               StringEquals:
                 iam:PassedToService: lambda.amazonaws.com
-          # tripmap-deploy-compute allows ssm:GetParameter on *, which would
-          # otherwise expose the secrets moved from Secrets Manager.
+          # scripts/edge.sh passes this to CloudFront.
+          - Sid: ReadOriginSecret
+            Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${ProjectName}/edge/origin-secret"
+          # Holds even if another policy later grants broad SSM access.
           - Sid: DenyAppSecrets
             Effect: Deny
             Action:
@@ -334,7 +216,7 @@ Resources:
 
   # Group tripmap-deploy is managed outside this stack (created via CLI) so we
   # do not fight AlreadyExists on updates. Attach DeployPolicy +
-  # DeployPolicyCompute + SignInLocalDevelopmentAccess to that group.
+  # SignInLocalDevelopmentAccess to that group.
   DeployUser:
     Type: AWS::IAM::User
     DeletionPolicy: Retain
@@ -355,14 +237,14 @@ Outputs:
     Value: !GetAtt DeployUser.Arn
   DeployPolicyArn:
     Value: !Ref DeployPolicy
-  DeployPolicyComputeArn:
-    Value: !Ref DeployPolicyCompute
+  DeployPolicyLambdaArn:
+    Value: !Ref DeployPolicyLambda
   DeployGroupHint:
-    Description: Attach both deploy policies + SignInLocalDevelopmentAccess to this group
+    Description: Attach tripmap-deploy + SignInLocalDevelopmentAccess to this group
     Value: !Ref DeployUserName
   NextSteps:
     Description: Finish console login outside CloudFormation
     Value: !Sub >
-      Group ${DeployUserName}: attach ${ProjectName}-deploy,
-      ${ProjectName}-deploy-compute, and SignInLocalDevelopmentAccess.
+      Group ${DeployUserName}: attach ${ProjectName}-deploy and
+      SignInLocalDevelopmentAccess (${ProjectName}-deploy-lambda attaches itself).
       Agent Bearer is NOT in these policies — use local .env only.
