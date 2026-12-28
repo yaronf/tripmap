@@ -421,13 +421,6 @@ func parseCreateBody(body []byte) (id string, yamlBytes []byte, err error) {
 	return "", nil, fmt.Errorf("POST /trips expects JSON {\"id\",\"yaml\"}")
 }
 
-func (s *Server) baseURL(r *http.Request) string {
-	if s.cfg.PublicBaseURL != "" {
-		return s.cfg.PublicBaseURL
-	}
-	return "https://" + r.Host
-}
-
 func (s *Server) readBody(r *http.Request) ([]byte, error) {
 	defer r.Body.Close()
 	limited := io.LimitReader(r.Body, s.cfg.MaxYAMLBytes+1)

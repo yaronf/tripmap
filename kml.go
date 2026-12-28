@@ -177,24 +177,8 @@ func usedStyles(folders []Folder, placemarks []Placemark) []Style {
 	return styles
 }
 
-func routeCoords(ctx context.Context, stops []Stop, mode string, opts RouteOptions) (string, error) {
-	return routebuild.RouteGeometryCoords(ctx, stops, mode, opts)
-}
-
 func formatCoords(lon, lat float64, precision int) string {
 	return routebuild.FormatCoords(lon, lat, precision)
-}
-
-func straightLineCoords(stops []Stop, precision int) string {
-	parts := make([]string, len(stops))
-	for i, s := range stops {
-		parts[i] = formatCoords(s.Lon, s.Lat, precision)
-	}
-	return strings.Join(parts, "\n")
-}
-
-func geometryToKMLCoords(geometry [][]float64, precision int) string {
-	return routebuild.GeometryToKMLCoords(geometry, precision)
 }
 
 const myMapsMaxLinePoints = 499
