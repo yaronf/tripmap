@@ -13,7 +13,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 read_param() { # name outfile; returns 1 only when the parameter does not exist
   if aws ssm get-parameter --name "$1" --with-decryption --output json >"$TMP/param.json" 2>"$TMP/err"; then
-    jq -j .Parameter.Value "$TMP/param.json" >"$2"
+    # Pipe into jq: the Snap build cannot open files in /tmp.
+    cat "$TMP/param.json" | jq -j .Parameter.Value >"$2"
   elif grep -q ParameterNotFound "$TMP/err"; then
     return 1
   else
@@ -29,7 +30,7 @@ put_param() { # name infile description
 
 copy() { # secret-id parameter-name json-key
   aws secretsmanager get-secret-value --secret-id "$1" --output json | jq -j .SecretString >"$TMP/src"
-  jq -e --arg k "$3" '.[$k] | type == "string" and length > 0' "$TMP/src" >/dev/null \
+  cat "$TMP/src" | jq -e --arg k "$3" '.[$k] | type == "string" and length > 0' >/dev/null \
     || { echo "error: $1 has no \"$3\" field" >&2; exit 1; }
   if ! read_param "$2" "$TMP/dst"; then
     put_param "$2" "$TMP/src" "Copied from Secrets Manager $1"

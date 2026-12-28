@@ -46,8 +46,9 @@ case "${1:-}" in
   check) check_lambda ;;
   lambda)
     check_lambda
-    jq -n --arg host "$(lambda_host)" --rawfile secret "$TMP/secret" \
-      '["OriginDomainName=" + $host, "OriginProtocol=https-only", "OriginSecret=" + $secret]' >"$TMP/params.json"
+    # Pipe into jq: the Snap build cannot open files in /tmp.
+    cat "$TMP/secret" | jq -Rs --arg host "$(lambda_host)" \
+      '["OriginDomainName=" + $host, "OriginProtocol=https-only", "OriginSecret=" + .]' >"$TMP/params.json"
     deploy_edge "$TMP/params.json"
     ;;
   ec2)
