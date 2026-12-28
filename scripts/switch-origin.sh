@@ -26,10 +26,12 @@ load_secret() {
 }
 
 check_lambda() {
-  local host code
+  local host body code
   host="$(lambda_host)"
   load_secret
-  curl -fsS -m 30 -H @"$TMP/header" "https://$host/health" | jq -e '.status == "ok"' >/dev/null
+  body="$(curl -sS -m 30 -H @"$TMP/header" "https://$host/health")"
+  jq -e '.status == "ok"' <<<"$body" >/dev/null 2>&1 \
+    || { echo "error: Lambda /health returned: ${body:0:300}" >&2; exit 1; }
   code="$(curl -sS -m 30 -o /dev/null -w '%{http_code}' "https://$host/health")"
   [[ "$code" == 403 ]] || { echo "error: direct request got $code, want 403" >&2; exit 1; }
   echo "ok $host: healthy, and rejects direct requests"

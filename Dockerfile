@@ -16,6 +16,9 @@ COPY --from=build /tripmapd /tripmapd
 # Real ACL (gitignored locally; must exist in build context for deploy).
 COPY config/users.csv /config/users.csv
 USER nonroot:nonroot
+# Lambda ignores USER and runs as its own user, which cannot enter the base
+# image's default workdir (/home/nonroot, mode 0700).
+WORKDIR /
 EXPOSE 8080
 ENV ADDR=:8080
 ENV USERS_FILE=/config/users.csv
