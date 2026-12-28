@@ -1,19 +1,14 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  tripmap persistent data plane (eu-central-1): S3 itineraries + comments,
-  agent Bearer / session / OpenAI secrets, and ECR. EC2 instance IAM lives
-  in tripmap-compute.
+  tripmap persistent data plane (eu-central-1): S3 itineraries + comments, and
+  ECR. Secrets are Parameter Store SecureStrings, which CloudFormation cannot
+  create; see docs/runbook-lambda.md.
 
 Parameters:
   ProjectName:
     Type: String
     Default: tripmap
     AllowedPattern: "^[a-z0-9-]+$"
-  # Created out-of-band (aws secretsmanager create-secret); not managed by this stack.
-  OpenAISecretArn:
-    Type: String
-    Default: "arn:aws:secretsmanager:eu-central-1:077804408159:secret:tripmap/openai-Uy9vLX"
-    Description: Secrets Manager ARN for OpenAI JSON {"api_key":"sk-..."}; injected as OPENAI_SECRET_JSON
 
 Resources:
   ItinerariesBucket:
@@ -62,36 +57,6 @@ Resources:
         - Key: Stack
           Value: data
 
-  AgentBearerSecret:
-    Type: AWS::SecretsManager::Secret
-    Properties:
-      Name: !Sub "${ProjectName}/agent-bearer"
-      Description: Bearer token for tripmap agent API / MCP
-      GenerateSecretString:
-        SecretStringTemplate: "{}"
-        GenerateStringKey: token
-        PasswordLength: 48
-        ExcludeCharacters: '"@/\'
-        RequireEachIncludedType: true
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-
-  HelloSessionSecret:
-    Type: AWS::SecretsManager::Secret
-    Properties:
-      Name: !Sub "${ProjectName}/hello-session"
-      Description: HMAC key for tripmap Hellō session cookies (not the agent Bearer)
-      GenerateSecretString:
-        SecretStringTemplate: "{}"
-        GenerateStringKey: secret
-        PasswordLength: 48
-        ExcludeCharacters: '"@/\'
-        RequireEachIncludedType: true
-      Tags:
-        - Key: Project
-          Value: !Ref ProjectName
-
   EcrRepository:
     Type: AWS::ECR::Repository
     Properties:
@@ -135,24 +100,6 @@ Outputs:
     Value: !Ref CommentsBucket
     Export:
       Name: !Sub "${ProjectName}-CommentsBucket"
-
-  AgentBearerSecretArn:
-    Description: Secrets Manager ARN for agent Bearer token
-    Value: !Ref AgentBearerSecret
-    Export:
-      Name: !Sub "${ProjectName}-AgentBearerSecretArn"
-
-  HelloSessionSecretArn:
-    Description: Secrets Manager ARN for Hellō session HMAC secret
-    Value: !Ref HelloSessionSecret
-    Export:
-      Name: !Sub "${ProjectName}-HelloSessionSecretArn"
-
-  OpenAISecretArnExport:
-    Description: OpenAI secret ARN (OPENAI_SECRET_JSON for viewer chat)
-    Value: !Ref OpenAISecretArn
-    Export:
-      Name: !Sub "${ProjectName}-OpenAISecretArn"
 
   EcrRepositoryUri:
     Description: ECR repository URI for tripmapd image
